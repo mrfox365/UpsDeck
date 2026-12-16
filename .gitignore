@@ -1,0 +1,17 @@
+# Build & Publish outputs
+bin/
+obj/
+release/
+
+# Local sandbox/tooling caches
+.dotnet_home/
+.nuget/
+NuGet.Config
+
+# IDE & OS files
+.vs/
+*.user
+*.suo
+*.log
+.DS_Store
+Thumbs.db

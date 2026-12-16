@@ -1,0 +1,947 @@
+<Window x:Class="UpsDeck.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:UpsDeck.UI"
+        Title="UpsDeck"
+        Width="1180" Height="800"
+        MinWidth="980" MinHeight="660"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgMainBrush}"
+        Foreground="White"
+        Closing="Window_Closing">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="228"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- LEFT SIDEBAR -->
+        <Border Grid.Column="0" Background="{StaticResource BgSidebarBrush}" BorderBrush="#18FFFFFF" BorderThickness="0,0,1,0" Padding="14,18">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- App Brand -->
+                <StackPanel Margin="6,0,0,22">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="32" Height="32" CornerRadius="9" Background="#253B82F6" Margin="0,0,10,0">
+                            <TextBlock Text="⚡" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#38BDF8"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="UpsDeck" FontSize="15.5" FontWeight="Bold" Foreground="White"/>
+                                <TextBlock Text="v1.0" FontSize="10" Foreground="#38BDF8" VerticalAlignment="Bottom" Margin="5,0,0,2"/>
+                            </StackPanel>
+                            <TextBlock x:Name="AppSubtitleText" Text="UPS &amp; Power Monitor" FontSize="11" Foreground="#64748B"/>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Navigation -->
+                <StackPanel Grid.Row="1">
+                    <RadioButton x:Name="NavDashboard" Style="{StaticResource NavButtonStyle}" IsChecked="True" Checked="Nav_Checked" Tag="0" Content="⚡  Dashboard"/>
+                    <RadioButton x:Name="NavAlerts" Style="{StaticResource NavButtonStyle}" Checked="Nav_Checked" Tag="1" Content="🔔  Notifications"/>
+                    <RadioButton x:Name="NavPower" Style="{StaticResource NavButtonStyle}" Checked="Nav_Checked" Tag="2" Content="💻  Power &amp; Display"/>
+                    <RadioButton x:Name="NavWidget" Style="{StaticResource NavButtonStyle}" Checked="Nav_Checked" Tag="3" Content="🎨  Indicator &amp; Widget"/>
+                    <RadioButton x:Name="NavSystem" Style="{StaticResource NavButtonStyle}" Checked="Nav_Checked" Tag="4" Content="📊  History &amp; System"/>
+                </StackPanel>
+
+                <!-- Bottom Live Status Pill -->
+                <Border Grid.Row="2" CornerRadius="11" Background="#12FFFFFF" Padding="11,9">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Ellipse x:Name="SidebarStatusDot" Width="8" Height="8" Fill="#94A3B8" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="SidebarStatusTitle" Text="Connecting..." FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                        </StackPanel>
+                        <TextBlock x:Name="SidebarStatusSub" Text="Searching for USB..." FontSize="10.5" Foreground="#94A3B8" TextTrimming="CharacterEllipsis"/>
+                        <Button x:Name="BtnExitApp" Content="Exit application" Style="{StaticResource GhostBtnStyle}" Margin="0,9,0,0" FontSize="11" Padding="8,4" Click="ExitApp_Click"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- RIGHT CONTENT AREA -->
+        <Grid Grid.Column="1">
+            <!-- PAGE 0: DASHBOARD -->
+            <ScrollViewer x:Name="PageDashboard" VerticalScrollBarVisibility="Auto" Padding="24,20">
+                <StackPanel>
+                    <!-- Header -->
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="DashTitleText" Text="Dashboard" FontSize="22" FontWeight="Bold" Foreground="White"/>
+                                <Border x:Name="SimActiveBadge" Visibility="Collapsed" CornerRadius="6" Background="#33F59E0B"
+                                        Padding="8,2" Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="SimActiveBadgeText" Text="SIMULATION ACTIVE" FontSize="10.5" FontWeight="Bold" Foreground="#F59E0B"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock x:Name="DashSerialSubtitle" Text="UpsDeck" FontSize="12.5" Foreground="#94A3B8" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <ComboBox x:Name="DashProfileCombo" Width="168" Margin="0,0,6,0" VerticalAlignment="Center" SelectionChanged="DashProfileCombo_SelectionChanged"/>
+                            <Button x:Name="DashEcoResetBtn" Content="↻" ToolTip="Auto" Visibility="Collapsed" Style="{StaticResource GhostBtnStyle}" Padding="8,6" Margin="0,0,8,0" Click="QuickResetEcoAuto_Click"/>
+                            <Button x:Name="DashWidgetToggleBtn" Content="Widget: On" Style="{StaticResource GhostBtnStyle}" Margin="0,0,8,0" Click="QuickToggleWidget_Click"/>
+                            <Button x:Name="BtnRefreshNow" Content="↻ Refresh" Style="{StaticResource PrimaryBtnStyle}" Click="RefreshNow_Click"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- EcoFlow WinUSB Driver Diagnostics Banner (auto-shown only if COM works but MI_00 has Code 10) -->
+                    <Border x:Name="DriverWarningBanner" Visibility="Collapsed" Style="{StaticResource CardStyle}"
+                            Background="#24F59E0B" BorderBrush="#88F59E0B" Padding="14,11" Margin="0,0,0,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,14,0">
+                                <TextBlock x:Name="LblDriverWarnTitle" FontSize="12.5" FontWeight="Bold" Foreground="#FCD34D" Margin="0,0,0,3"/>
+                                <TextBlock x:Name="LblDriverWarnBody" FontSize="11.5" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button x:Name="BtnOpenZadig" Grid.Column="1" Style="{StaticResource GhostBtnStyle}" VerticalAlignment="Center" Click="OpenZadig_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Hero Row: Circular Gauge + Wall Voltage + Primary Power -->
+                    <Grid Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="260"/>
+                            <ColumnDefinition Width="14"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Gauge Card -->
+                        <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="16">
+                            <StackPanel HorizontalAlignment="Center">
+                                <ui:CircularGaugeControl x:Name="DashGauge" Width="195" Height="195" GaugeSize="195" StrokeWidth="12"/>
+                                <Border CornerRadius="8" Background="#12FFFFFF" Padding="10,5" Margin="0,4,0,0" HorizontalAlignment="Center">
+                                    <TextBlock x:Name="DashCapacityLabel" Text="Capacity: 858 Wh" FontSize="11.5" Foreground="#CBD5E1"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Right Metrics Grid -->
+                        <Grid Grid.Column="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="12"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Prominent AC GRID VOLTAGE Card -->
+                            <Border x:Name="DashVoltageCard" Grid.Row="0" Style="{StaticResource CardStyle}" Padding="18,14">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="LblGridVoltageHeader" Text="AC GRID VOLTAGE" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                            <Border x:Name="DashVoltageStatusPill" CornerRadius="6" Background="#2522C55E" Padding="8,1.5" Margin="10,0,0,0">
+                                                <TextBlock x:Name="DashVoltageStatusText" Text="NORMAL" FontSize="10" FontWeight="Bold" Foreground="#22C55E"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                            <TextBlock x:Name="DashVoltageValue" Text="— V" FontSize="32" FontWeight="Bold" Foreground="#22C55E"/>
+                                            <TextBlock x:Name="DashFreqValue" Text="— Hz" FontSize="14" Foreground="#94A3B8" VerticalAlignment="Bottom" Margin="12,0,0,6"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                        <TextBlock x:Name="LblSafeRange" Text="Nominal range" FontSize="10.5" Foreground="#64748B" HorizontalAlignment="Right"/>
+                                        <TextBlock x:Name="DashVoltageBoundsText" Text="198 – 245 V" FontSize="13" FontWeight="SemiBold" Foreground="#CBD5E1" HorizontalAlignment="Right" Margin="0,2,0,0"/>
+                                        <TextBlock x:Name="DashActivePlanText" Text="Power plan: —" FontSize="11" Foreground="#38BDF8" HorizontalAlignment="Right" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- In / Out / Temps / Runtime Summary Cards -->
+                            <UniformGrid Grid.Row="2" Columns="2">
+                                <Border Style="{StaticResource CardStyle}" Margin="0,0,6,6" Padding="14,11">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LblInputHeader" Text="INPUT POWER" FontSize="10.5" FontWeight="Bold" Foreground="#94A3B8"/>
+                                        <TextBlock x:Name="DashInputWatts" Text="0 W" FontSize="24" FontWeight="Bold" Foreground="#38BDF8" Margin="0,4,0,0"/>
+                                        <TextBlock x:Name="DashInputSub" Text="Grid: 0 W • Solar/DC: 0 W" FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Margin="6,0,0,6" Padding="14,11">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LblOutputHeader" Text="OUTPUT POWER" FontSize="10.5" FontWeight="Bold" Foreground="#94A3B8"/>
+                                        <TextBlock x:Name="DashOutputWatts" Text="0 W" FontSize="24" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0"/>
+                                        <TextBlock x:Name="DashOutputSub" Text="AC limit: 600 W" FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Margin="0,6,6,0" Padding="14,11">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LblTempsHeader" Text="TEMPERATURES" FontSize="10.5" FontWeight="Bold" Foreground="#94A3B8"/>
+                                        <TextBlock x:Name="DashTempsMain" Text="— °C" FontSize="20" FontWeight="Bold" Foreground="White" Margin="0,4,0,0"/>
+                                        <TextBlock x:Name="DashTempsSub" Text="Inverter • Main • Extra battery" FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Margin="6,6,0,0" Padding="14,11">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LblRuntimeHeader" Text="ESTIMATED RUNTIME" FontSize="10.5" FontWeight="Bold" Foreground="#94A3B8"/>
+                                        <TextBlock x:Name="DashRuntimeMain" Text="—" FontSize="20" FontWeight="Bold" Foreground="#A78BFA" Margin="0,4,0,0"/>
+                                        <TextBlock x:Name="DashFlowSummary" Text="Status: —" FontSize="11" Foreground="#64748B" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                        </Grid>
+                    </Grid>
+
+                    <!-- Per-Port Output Breakdown -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" Padding="16,12">
+                        <StackPanel>
+                            <TextBlock x:Name="LblPortBreakdown" Text="OUTPUT BREAKDOWN BY PORT" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,10"/>
+                            <UniformGrid Columns="4">
+                                <Border CornerRadius="10" Background="#10FFFFFF" Padding="12,9" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="⚡ 220V AC" FontSize="11" Foreground="#94A3B8"/>
+                                        <TextBlock x:Name="DashAcOut" Text="0.0 W" FontSize="18" FontWeight="Bold" Foreground="White" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border CornerRadius="10" Background="#10FFFFFF" Padding="12,9" Margin="3,0,3,0">
+                                    <StackPanel>
+                                        <TextBlock Text="🔌 USB-C" FontSize="11" Foreground="#94A3B8"/>
+                                        <TextBlock x:Name="DashUsbCOut" Text="0.0 W" FontSize="18" FontWeight="Bold" Foreground="#38BDF8" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border CornerRadius="10" Background="#10FFFFFF" Padding="12,9" Margin="3,0,3,0">
+                                    <StackPanel>
+                                        <TextBlock Text="🔌 USB-A" FontSize="11" Foreground="#94A3B8"/>
+                                        <TextBlock x:Name="DashUsbAOut" Text="0.0 W" FontSize="18" FontWeight="Bold" Foreground="#34D399" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border CornerRadius="10" Background="#10FFFFFF" Padding="12,9" Margin="6,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="🔋 DC 12V" FontSize="11" Foreground="#94A3B8"/>
+                                        <TextBlock x:Name="DashDcOut" Text="0.0 W" FontSize="18" FontWeight="Bold" Foreground="#FBBF24" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Live Rolling Sparkline Charts -->
+                    <UniformGrid Columns="2">
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,7,0" Padding="14,12">
+                            <ui:SparklineChartControl x:Name="ChartOutputWatts" Height="96"/>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}" Margin="7,0,0,0" Padding="14,12">
+                            <ui:SparklineChartControl x:Name="ChartGridVoltage" Height="96"/>
+                        </Border>
+                    </UniformGrid>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- PAGE 1: NOTIFICATIONS & THRESHOLDS -->
+            <ScrollViewer x:Name="PageAlerts" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="24,20">
+                <StackPanel>
+                    <TextBlock x:Name="LblAlertsTitle" Text="Notifications &amp; Thresholds" FontSize="22" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="LblAlertsDesc" FontSize="12.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,0,0,16"/>
+
+                    <!-- Preview Notification Styles -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock x:Name="LblAlertsTestHeader" Text="PREVIEW NOTIFICATION STYLES" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,10"/>
+                            <WrapPanel>
+                                <Button x:Name="BtnTestMinimal" Content="Silent" Style="{StaticResource GhostBtnStyle}" Margin="0,0,8,6" Click="TestAlertMinimal_Click"/>
+                                <Button x:Name="BtnTestStandard" Content="Standard" Style="{StaticResource GhostBtnStyle}" Margin="0,0,8,6" Click="TestAlertStandard_Click"/>
+                                <Button x:Name="BtnTestOverlay" Content="On-Screen Overlay" Style="{StaticResource PrimaryBtnStyle}" Margin="0,0,8,6" Click="TestAlertGamer_Click"/>
+                                <Button x:Name="BtnTestCritical" Content="Critical Alarm" Style="{StaticResource PrimaryBtnStyle}" Background="#DC2626" Margin="0,0,8,6" Click="TestAlertHardcore_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Dynamic Battery Drop Thresholds -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblRulesHeader" Text="BATTERY DISCHARGE THRESHOLDS" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                    <TextBlock x:Name="LblRulesSub" FontSize="11.5" Foreground="#64748B" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Button x:Name="BtnAddRule" Content="+ Add threshold" Style="{StaticResource PrimaryBtnStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="AddRule_Click"/>
+                            </Grid>
+
+                            <StackPanel x:Name="RulesHostPanel"/>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="LblHysteresis" Text="Hysteresis:" FontSize="12.5" Foreground="#CBD5E1" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <Slider x:Name="HysteresisSlider" Minimum="1" Maximum="10" Width="130" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="AlertCommon_Changed"/>
+                                <TextBlock x:Name="HysteresisLabel" Text="3%" FontSize="12.5" FontWeight="Bold" Foreground="#38BDF8" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Grid Power & Voltage Instability Alerts -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock x:Name="LblGridEventsHeader" Text="GRID EVENTS &amp; VOLTAGE MONITORING" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,12"/>
+
+                            <Grid Margin="0,0,0,10">
+                                <CheckBox x:Name="ChkAlertPowerLost" Checked="AlertCommon_Changed" Unchecked="AlertCommon_Changed"/>
+                                <ComboBox x:Name="CmbPowerLostSeverity" Width="190" HorizontalAlignment="Right" SelectionChanged="AlertCommon_Changed"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <CheckBox x:Name="ChkAlertPowerRestored" Checked="AlertCommon_Changed" Unchecked="AlertCommon_Changed"/>
+                                <ComboBox x:Name="CmbPowerRestoredSeverity" Width="190" HorizontalAlignment="Right" SelectionChanged="AlertCommon_Changed"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,14">
+                                <CheckBox x:Name="ChkAlertFullCharge" Checked="AlertCommon_Changed" Unchecked="AlertCommon_Changed"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Slider x:Name="FullChargeSlider" Minimum="80" Maximum="100" Width="120" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="AlertCommon_Changed"/>
+                                    <TextBox x:Name="FullChargeBox" Width="48" Margin="8,0,0,0" TextAlignment="Center" LostFocus="FullChargeBox_LostFocus"/>
+                                    <TextBlock Text="%" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="#94A3B8"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Height="1" Background="#1AFFFFFF" Margin="0,0,0,12"/>
+
+                            <Grid Margin="0,0,0,10">
+                                <CheckBox x:Name="ChkAlertVoltage" FontWeight="SemiBold" Checked="AlertCommon_Changed" Unchecked="AlertCommon_Changed"/>
+                                <ComboBox x:Name="CmbVoltageSeverity" Width="190" HorizontalAlignment="Right" SelectionChanged="AlertCommon_Changed"/>
+                            </Grid>
+
+                            <Grid Margin="22,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="190"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="70"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblVoltMin" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <Slider x:Name="VoltMinSlider" Grid.Column="1" Minimum="160" Maximum="215" IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="8,0" ValueChanged="VoltMinSlider_ValueChanged"/>
+                                <TextBox x:Name="VoltMinBox" Grid.Column="2" TextAlignment="Center" LostFocus="VoltMinBox_LostFocus"/>
+                            </Grid>
+
+                            <Grid Margin="22,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="190"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="70"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblVoltMax" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <Slider x:Name="VoltMaxSlider" Grid.Column="1" Minimum="225" Maximum="265" IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="8,0" ValueChanged="VoltMaxSlider_ValueChanged"/>
+                                <TextBox x:Name="VoltMaxBox" Grid.Column="2" TextAlignment="Center" LostFocus="VoltMaxBox_LostFocus"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- PAGE 2: POWER PROFILES, DYNAMIC RULES, WALLPAPER ENGINE & DISPLAY -->
+            <ScrollViewer x:Name="PagePower" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="24,20">
+                <StackPanel>
+                    <TextBlock x:Name="LblPowerTitle" FontSize="22" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="LblPowerDesc" FontSize="12.5" Foreground="#94A3B8" Margin="0,0,0,16"/>
+
+                    <!-- 1. POWER PROFILES EDITOR (Normal / Light Eco / Balanced Eco / Max Eco) -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock x:Name="LblProfilesHeader" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                    <TextBlock x:Name="LblProfilesSub" FontSize="11.5" Foreground="#64748B" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Button x:Name="BtnReloadPlans" Grid.Column="1" Style="{StaticResource GhostBtnStyle}" VerticalAlignment="Top" Click="ReloadPlans_Click"/>
+                            </Grid>
+
+                            <CheckBox x:Name="ChkAutoPowerPlan" Margin="0,6,0,12" Checked="PowerSettings_Changed" Unchecked="PowerSettings_Changed"/>
+
+                            <!-- Profile Picker Bar -->
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="165"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblEditProfile" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                <ComboBox x:Name="CmbEditProfile" Grid.Column="1" Margin="0,0,8,0" SelectionChanged="EditProfile_SelectionChanged"/>
+                                <Button x:Name="BtnApplyProfileNow" Grid.Column="2" Style="{StaticResource PrimaryBtnStyle}" Click="ApplySelectedProfileNow_Click"/>
+                            </Grid>
+
+                            <!-- Selected Profile Parameters -->
+                            <Border CornerRadius="10" Background="#10FFFFFF" Padding="14,12">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,9">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="185"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblProfilePlan" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                        <ComboBox x:Name="CmbProfilePlan" Grid.Column="1" SelectionChanged="ProfileField_Changed"/>
+                                    </Grid>
+
+                                    <CheckBox x:Name="ChkProfWinEnergySaver" Margin="0,0,0,7" Checked="ProfileField_Changed" Unchecked="ProfileField_Changed"/>
+                                    <CheckBox x:Name="ChkProfDisableTransp" Margin="0,0,0,10" Checked="ProfileField_Changed" Unchecked="ProfileField_Changed"/>
+
+                                    <Grid Margin="0,0,0,9">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="185"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblProfCpuBoost" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                        <ComboBox x:Name="CmbProfCpuBoost" Grid.Column="1" SelectionChanged="ProfileField_Changed"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,9">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="185"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="52"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblProfMaxCpu" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                        <Slider x:Name="SldProfMaxCpu" Grid.Column="1" Minimum="40" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="5" Margin="8,0" VerticalAlignment="Center" ValueChanged="ProfileSlider_Changed"/>
+                                        <TextBlock x:Name="TxtProfMaxCpu" Grid.Column="2" Text="100%" VerticalAlignment="Center" FontWeight="Bold" Foreground="#38BDF8"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,9">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="185"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblProfRefreshRate" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                        <ComboBox x:Name="CmbProfRefreshRate" Grid.Column="1" SelectionChanged="ProfileField_Changed"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,9">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="185"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="52"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblProfBright" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                        <CheckBox x:Name="ChkProfApplyBright" Grid.Column="1" Margin="0,0,8,0" Checked="ProfileField_Changed" Unchecked="ProfileField_Changed"/>
+                                        <Slider x:Name="SldProfBright" Grid.Column="2" Minimum="5" Maximum="100" IsSnapToTickEnabled="True" Margin="4,0,8,0" VerticalAlignment="Center" ValueChanged="ProfileSlider_Changed"/>
+                                        <TextBlock x:Name="TxtProfBright" Grid.Column="3" Text="80%" VerticalAlignment="Center" FontWeight="Bold" Foreground="#F59E0B"/>
+                                    </Grid>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="185"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblProfWallpaper" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                        <ComboBox x:Name="CmbProfWallpaper" Grid.Column="1" SelectionChanged="ProfileField_Changed"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 2. DYNAMIC PROFILE SWITCHING BY BATTERY % -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblDynRulesHeader" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                    <TextBlock x:Name="LblDynRulesSub" FontSize="11.5" Foreground="#64748B" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Button x:Name="BtnAddDynRule" Style="{StaticResource PrimaryBtnStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="AddDynRule_Click"/>
+                            </Grid>
+
+                            <CheckBox x:Name="ChkUseDynRules" Margin="0,0,0,10" Checked="PowerSettings_Changed" Unchecked="PowerSettings_Changed"/>
+                            <StackPanel x:Name="DynRulesHostPanel"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 3. WALLPAPER ENGINE INTEGRATION -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock x:Name="LblWallpaperHeader" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,8"/>
+                            <CheckBox x:Name="ChkWallpaperEnabled" Margin="0,0,0,10" Checked="PowerSettings_Changed" Unchecked="PowerSettings_Changed"/>
+
+                            <Grid Margin="22,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="155"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblWallpaperPath" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <TextBox x:Name="WallpaperPathBox" Grid.Column="1" Margin="0,0,8,0" LostFocus="WallpaperPathBox_LostFocus"/>
+                                <Button x:Name="BtnFindWallpaper" Grid.Column="2" Style="{StaticResource GhostBtnStyle}" Margin="0,0,6,0" Click="AutoFindWallpaper_Click"/>
+                                <Button x:Name="BtnBrowseWallpaper" Grid.Column="3" Style="{StaticResource GhostBtnStyle}" Click="BrowseWallpaper_Click"/>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Margin="22,4,0,0">
+                                <Button Content="▶ Play" Style="{StaticResource GhostBtnStyle}" Margin="0,0,6,0" Click="TestWpPlay_Click"/>
+                                <Button Content="⏸ Pause" Style="{StaticResource GhostBtnStyle}" Margin="0,0,6,0" Click="TestWpPause_Click"/>
+                                <TextBlock x:Name="WallpaperStatusText" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="11.5" Foreground="#94A3B8"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 4. MONITOR BRIGHTNESS CONTROL -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock x:Name="LblDisplayHeader" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,6"/>
+                            <Border CornerRadius="9" Background="#1A22C55E" BorderBrush="#4022C55E" BorderThickness="1" Padding="11,8" Margin="0,0,0,12">
+                                <TextBlock x:Name="LblDisplaySafeNote" FontSize="11.5" Foreground="#BBF7D0" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <CheckBox x:Name="ChkTwinkleEnabled" Margin="0,0,0,10" Checked="PowerSettings_Changed" Unchecked="PowerSettings_Changed"/>
+
+                            <Grid Margin="22,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="155"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblBrightMethod" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <ComboBox x:Name="CmbBrightnessProvider" Grid.Column="1" SelectionChanged="PowerSettings_Changed"/>
+                            </Grid>
+
+                            <Grid x:Name="TwinklePathRow" Margin="22,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="155"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblTwinklePath" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <TextBox x:Name="TwinklePathBox" Grid.Column="1" Margin="0,0,8,0" LostFocus="TwinklePathBox_LostFocus"/>
+                                <Button x:Name="BtnFindTwinkle" Grid.Column="2" Style="{StaticResource GhostBtnStyle}" Margin="0,0,6,0" Click="AutoFindTwinkle_Click"/>
+                                <Button x:Name="BtnBrowseTwinkle" Grid.Column="3" Style="{StaticResource GhostBtnStyle}" Click="BrowseTwinkle_Click"/>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Margin="22,2,0,0">
+                                <Button x:Name="BtnTestBrightAc" Style="{StaticResource GhostBtnStyle}" Margin="0,0,6,0" Click="TestBrightAc_Click"/>
+                                <Button x:Name="BtnTestBrightBatt" Style="{StaticResource GhostBtnStyle}" Margin="0,0,8,0" Click="TestBrightBatt_Click"/>
+                                <TextBlock x:Name="BrightnessStatusText" VerticalAlignment="Center" FontSize="11.5" Foreground="#94A3B8"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 5. CRITICAL BATTERY PROTECTION -->
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock x:Name="LblCriticalHeader" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,10"/>
+                            <CheckBox x:Name="ChkCriticalEnabled" Margin="0,0,0,12" Checked="PowerSettings_Changed" Unchecked="PowerSettings_Changed"/>
+
+                            <Grid Margin="22,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="180"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="62"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblCritLevel" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <Slider x:Name="CritPctSlider" Grid.Column="1" Minimum="5" Maximum="40" IsSnapToTickEnabled="True" Margin="8,0" VerticalAlignment="Center" ValueChanged="CritPctSlider_ValueChanged"/>
+                                <TextBox x:Name="CritPctBox" Grid.Column="2" TextAlignment="Center" LostFocus="CritPctBox_LostFocus"/>
+                            </Grid>
+
+                            <Grid Margin="22,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="180"/>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblCritAction" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <ComboBox x:Name="CmbCriticalAction" Grid.Column="1" SelectionChanged="PowerSettings_Changed"/>
+                                <Button x:Name="BtnTestCountdown" Grid.Column="2" Style="{StaticResource GhostBtnStyle}" HorizontalAlignment="Right" Click="TestCountdown_Click"/>
+                            </Grid>
+
+                            <Grid Margin="22,0,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="180"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="62"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblCritTimer" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <Slider x:Name="CritSecSlider" Grid.Column="1" Minimum="15" Maximum="120" IsSnapToTickEnabled="True" TickFrequency="5" Margin="8,0" VerticalAlignment="Center" ValueChanged="CritSecSlider_ValueChanged"/>
+                                <TextBox x:Name="CritSecBox" Grid.Column="2" TextAlignment="Center" LostFocus="CritSecBox_LostFocus"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- PAGE 3: INDICATOR & DESKTOP WIDGET -->
+            <ScrollViewer x:Name="PageWidget" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="24,20">
+                <StackPanel>
+                    <TextBlock x:Name="LblWidgetPageTitle" FontSize="22" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="LblWidgetPageDesc" FontSize="12.5" Foreground="#94A3B8" Margin="0,0,0,16"/>
+
+                    <!-- Taskbar & Tray Indicator Customization -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="160"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock x:Name="LblIndicatorHeader" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,12"/>
+
+                                <Grid Margin="0,0,16,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="175"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="56"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblGreenFrom" VerticalAlignment="Center" Foreground="#86EFAC"/>
+                                    <Slider x:Name="TrayGreenSlider" Grid.Column="1" Minimum="35" Maximum="95" IsSnapToTickEnabled="True" Margin="8,0" VerticalAlignment="Center" ValueChanged="TrayColorSlider_ValueChanged"/>
+                                    <TextBox x:Name="TrayGreenBox" Grid.Column="2" TextAlignment="Center" LostFocus="TrayColorBox_LostFocus"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,16,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="175"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="56"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblYellowFrom" VerticalAlignment="Center" Foreground="#FDE047"/>
+                                    <Slider x:Name="TrayYellowSlider" Grid.Column="1" Minimum="5" Maximum="85" IsSnapToTickEnabled="True" Margin="8,0" VerticalAlignment="Center" ValueChanged="TrayColorSlider_ValueChanged"/>
+                                    <TextBox x:Name="TrayYellowBox" Grid.Column="2" TextAlignment="Center" LostFocus="TrayColorBox_LostFocus"/>
+                                </Grid>
+
+                                <TextBlock x:Name="TrayRedRangeText" FontSize="12" Foreground="#FCA5A5" Margin="0,2,0,12"/>
+
+                                <CheckBox x:Name="ChkTaskbarBarEnabled" FontWeight="SemiBold" Margin="0,0,0,8" Checked="TrayWidget_Changed" Unchecked="TrayWidget_Changed"/>
+                                <CheckBox x:Name="ChkTaskbarBarPercent" Margin="22,0,0,8" Checked="TrayWidget_Changed" Unchecked="TrayWidget_Changed"/>
+                                <CheckBox x:Name="ChkHideDupTray" Margin="22,0,0,8" Checked="TrayWidget_Changed" Unchecked="TrayWidget_Changed"/>
+                                <Grid Margin="22,0,16,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="155"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="52"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblOffset" VerticalAlignment="Center" Foreground="#94A3B8" FontSize="12"/>
+                                    <Slider x:Name="TaskbarOffsetSlider" Grid.Column="1" Minimum="-250" Maximum="150" IsSnapToTickEnabled="True" TickFrequency="2" Margin="8,0" VerticalAlignment="Center" ValueChanged="TaskbarOffsetSlider_ValueChanged"/>
+                                    <TextBlock x:Name="TaskbarOffsetLabel" Grid.Column="2" Text="0 px" VerticalAlignment="Center" Foreground="#38BDF8" FontSize="12"/>
+                                </Grid>
+
+                                <CheckBox x:Name="ChkTrayPercent" Margin="0,0,0,8" Checked="TrayWidget_Changed" Unchecked="TrayWidget_Changed"/>
+                                <CheckBox x:Name="ChkTrayBadge" Checked="TrayWidget_Changed" Unchecked="TrayWidget_Changed"/>
+                            </StackPanel>
+
+                            <!-- Live Indicator Preview -->
+                            <Border Grid.Column="1" CornerRadius="12" Background="#10FFFFFF" Padding="12" VerticalAlignment="Center">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock x:Name="LblPreviewHeader" Text="PREVIEW" FontSize="10" FontWeight="Bold" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                                    <Image x:Name="TrayPreviewImage" Width="64" Height="64" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <TextBlock x:Name="LblPreviewLive" Text="Live preview" FontSize="10" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <!-- Floating Desktop Widget Settings -->
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock x:Name="LblWidgetHeader" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,12"/>
+
+                            <CheckBox x:Name="ChkWidgetEnabled" FontWeight="SemiBold" Margin="0,0,0,12" Checked="TrayWidget_Changed" Unchecked="TrayWidget_Changed"/>
+
+                            <Grid Margin="22,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="170"/>
+                                    <ColumnDefinition Width="330"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblWidgetMode" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <ComboBox x:Name="CmbWidgetMode" Grid.Column="1" SelectionChanged="TrayWidget_Changed"/>
+                            </Grid>
+
+                            <Grid Margin="22,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="170"/>
+                                    <ColumnDefinition Width="330"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblWidgetLayer" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <ComboBox x:Name="CmbWidgetLayer" Grid.Column="1" SelectionChanged="TrayWidget_Changed"/>
+                            </Grid>
+
+                            <CheckBox x:Name="ChkWidgetLock" Margin="22,0,0,12" Checked="TrayWidget_Changed" Unchecked="TrayWidget_Changed"/>
+
+                            <Grid Margin="22,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="170"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="60"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblWidgetOpacity" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <Slider x:Name="WidgetOpacitySlider" Grid.Column="1" Minimum="35" Maximum="100" IsSnapToTickEnabled="True" Margin="8,0" VerticalAlignment="Center" ValueChanged="WidgetOpacitySlider_ValueChanged"/>
+                                <TextBlock x:Name="WidgetOpacityLabel" Grid.Column="2" Text="92%" VerticalAlignment="Center" FontWeight="Bold" Foreground="#38BDF8"/>
+                            </Grid>
+
+                            <Button x:Name="BtnResetWidgetPos" Style="{StaticResource GhostBtnStyle}" HorizontalAlignment="Left" Margin="22,0,0,0" Click="ResetWidgetPos_Click"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- PAGE 4: HISTORY, DIAGNOSTICS & SIMULATOR -->
+            <ScrollViewer x:Name="PageSystem" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="24,20">
+                <StackPanel>
+                    <TextBlock x:Name="LblSystemTitle" FontSize="22" FontWeight="Bold" Margin="0,0,0,16"/>
+
+                    <!-- Connection & Data Sources (USB / Windows HID UPS / LAN Bridge / NUT / EcoFlow Cloud) -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock x:Name="LblConnHeader" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,10"/>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="210"/>
+                                    <ColumnDefinition Width="340"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblConnSource" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <ComboBox x:Name="CmbSourceMode" Grid.Column="1" SelectionChanged="SourceMode_SelectionChanged"/>
+                            </Grid>
+
+                            <!-- LAN Bridge Client Panel -->
+                            <StackPanel x:Name="PanelLanClient" Visibility="Collapsed" Margin="0,0,0,10">
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210"/>
+                                        <ColumnDefinition Width="180"/>
+                                        <ColumnDefinition Width="52"/>
+                                        <ColumnDefinition Width="80"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblLanClientHost" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <TextBox x:Name="TxtLanClientHost" Grid.Column="1" Margin="0,0,10,0" LostFocus="ConnField_LostFocus"/>
+                                    <TextBlock x:Name="LblLanClientPort" Grid.Column="2" VerticalAlignment="Center" Foreground="#94A3B8"/>
+                                    <TextBox x:Name="TxtLanClientPort" Grid.Column="3" TextAlignment="Center" Margin="0,0,10,0" LostFocus="ConnField_LostFocus"/>
+                                    <Button x:Name="BtnDiscoverLan" Grid.Column="4" Style="{StaticResource GhostBtnStyle}" Click="DiscoverLan_Click"/>
+                                </Grid>
+                                <TextBlock x:Name="LanDiscoverStatusText" FontSize="11.5" Foreground="#94A3B8" Margin="210,0,0,4"/>
+                                <StackPanel x:Name="LanDiscoveredPanel" Margin="210,2,0,0"/>
+                            </StackPanel>
+
+                            <!-- NUT Server Client Panel -->
+                            <StackPanel x:Name="PanelNutClient" Visibility="Collapsed" Margin="0,0,0,10">
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210"/>
+                                        <ColumnDefinition Width="180"/>
+                                        <ColumnDefinition Width="52"/>
+                                        <ColumnDefinition Width="80"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblNutHost" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <TextBox x:Name="TxtNutHost" Grid.Column="1" Margin="0,0,10,0" LostFocus="ConnField_LostFocus"/>
+                                    <TextBlock x:Name="LblNutPort" Grid.Column="2" VerticalAlignment="Center" Foreground="#94A3B8"/>
+                                    <TextBox x:Name="TxtNutPort" Grid.Column="3" TextAlignment="Center" LostFocus="ConnField_LostFocus"/>
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210"/>
+                                        <ColumnDefinition Width="180"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblNutUps" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <TextBox x:Name="TxtNutUps" Grid.Column="1" Margin="0,0,10,0" LostFocus="ConnField_LostFocus"/>
+                                    <TextBlock x:Name="LblNutAutoHint" Grid.Column="2" VerticalAlignment="Center" FontSize="11.5" Foreground="#64748B"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <!-- EcoFlow Cloud API Panel -->
+                            <StackPanel x:Name="PanelCloudApi" Visibility="Collapsed" Margin="0,0,0,10">
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210"/>
+                                        <ColumnDefinition Width="340"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblCloudRegion" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <ComboBox x:Name="CmbCloudRegion" Grid.Column="1" SelectionChanged="CloudRegion_SelectionChanged"/>
+                                </Grid>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210"/>
+                                        <ColumnDefinition Width="340"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblCloudAk" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <TextBox x:Name="TxtCloudAk" Grid.Column="1" LostFocus="ConnField_LostFocus"/>
+                                </Grid>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210"/>
+                                        <ColumnDefinition Width="340"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblCloudSk" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <TextBox x:Name="TxtCloudSk" Grid.Column="1" LostFocus="ConnField_LostFocus"/>
+                                </Grid>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210"/>
+                                        <ColumnDefinition Width="220"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblCloudSn" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <TextBox x:Name="TxtCloudSn" Grid.Column="1" Margin="0,0,10,0" LostFocus="ConnField_LostFocus"/>
+                                    <TextBlock x:Name="LblCloudDevHint" Grid.Column="2" VerticalAlignment="Center" FontSize="11.5" Foreground="#64748B"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <!-- Optional Built-in LAN Bridge Host (OFF by default!) -->
+                            <Border Height="1" Background="#16FFFFFF" Margin="0,4,0,10"/>
+                            <CheckBox x:Name="ChkLanServer" Margin="0,0,0,8" Checked="LanServer_Changed" Unchecked="LanServer_Changed"/>
+                            <Grid x:Name="PanelLanServerSettings" Visibility="Collapsed" Margin="22,0,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="80"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblLanServerPort" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <TextBox x:Name="TxtLanServerPort" Grid.Column="1" TextAlignment="Center" Margin="0,0,12,0" LostFocus="ConnField_LostFocus"/>
+                                <TextBlock x:Name="LanServerStatusText" Grid.Column="2" VerticalAlignment="Center" FontSize="11.5" Foreground="#34D399"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- System Settings -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock x:Name="LblSystemHeader" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,10"/>
+
+                            <!-- Language Selector -->
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="210"/>
+                                    <ColumnDefinition Width="220"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblLanguage" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <ComboBox x:Name="CmbLanguage" Grid.Column="1" SelectionChanged="Language_SelectionChanged"/>
+                            </Grid>
+
+                            <!-- Startup Priority Mode (Disabled / Normal / High Priority Task Scheduler) -->
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="210"/>
+                                    <ColumnDefinition Width="340"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblStartupMode" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <ComboBox x:Name="CmbStartupMode" Grid.Column="1" SelectionChanged="StartupMode_SelectionChanged"/>
+                            </Grid>
+                            <TextBlock x:Name="StartupStatusText" Text="" FontSize="11" Foreground="#94A3B8" Margin="210,0,0,10"/>
+
+                            <CheckBox x:Name="ChkStartMin" Margin="0,0,0,8" Checked="SystemSettings_Changed" Unchecked="SystemSettings_Changed"/>
+                            <CheckBox x:Name="ChkCloseToTray" Margin="0,0,0,12" Checked="SystemSettings_Changed" Unchecked="SystemSettings_Changed"/>
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="210"/>
+                                    <ColumnDefinition Width="180"/>
+                                    <ColumnDefinition Width="70"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblPoll" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <Slider x:Name="PollSlider" Grid.Column="1" Minimum="2" Maximum="15" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="SystemSettings_Changed"/>
+                                <TextBlock x:Name="PollLabel" Grid.Column="2" Text="3 sec" VerticalAlignment="Center" FontWeight="Bold" Foreground="#38BDF8" Margin="10,0,0,0"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="210"/>
+                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblCapWh" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <TextBox x:Name="CapacityWhBox" Grid.Column="1" TextAlignment="Center" LostFocus="CapacityWhBox_LostFocus"/>
+                                <TextBlock Text="  Wh" VerticalAlignment="Center" Foreground="#64748B" FontSize="11.5" Grid.Column="2"/>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,4">
+                                <Button x:Name="BtnCreateShortcut" Style="{StaticResource GhostBtnStyle}" Click="CreateShortcut_Click" Margin="0,0,12,0"/>
+                                <TextBlock x:Name="ShortcutStatusText" VerticalAlignment="Center" FontSize="11.5" Foreground="#34D399"/>
+                            </StackPanel>
+
+                            <TextBlock x:Name="DiagInfoText" Text="Status: —" FontSize="11.5" Foreground="#94A3B8" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Telemetry Simulator -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" BorderBrush="#44F59E0B">
+                        <StackPanel>
+                            <TextBlock x:Name="LblSimHeader" FontSize="11" FontWeight="Bold" Foreground="#F59E0B" Margin="0,0,0,8"/>
+                            <CheckBox x:Name="ChkSimEnabled" Margin="0,0,0,12" Checked="Sim_Changed" Unchecked="Sim_Changed"/>
+
+                            <StackPanel x:Name="SimControlsPanel" IsEnabled="False" Margin="22,0,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <CheckBox x:Name="ChkSimOnGrid" Margin="0,0,20,0" Checked="Sim_Changed" Unchecked="Sim_Changed"/>
+                                    <CheckBox x:Name="ChkSimCharging" Checked="Sim_Changed" Unchecked="Sim_Changed"/>
+                                </StackPanel>
+
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="160"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="60"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblSimCharge" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <Slider x:Name="SimChargeSlider" Grid.Column="1" Minimum="1" Maximum="100" Value="65" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="Sim_Changed"/>
+                                    <TextBlock x:Name="SimChargeLabel" Grid.Column="2" Text="65%" VerticalAlignment="Center" FontWeight="Bold" Foreground="#38BDF8" Margin="8,0,0,0"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="160"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="60"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblSimVolt" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <Slider x:Name="SimVoltSlider" Grid.Column="1" Minimum="170" Maximum="260" Value="220" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="Sim_Changed"/>
+                                    <TextBlock x:Name="SimVoltLabel" Grid.Column="2" Text="220 V" VerticalAlignment="Center" FontWeight="Bold" Foreground="#22C55E" Margin="8,0,0,0"/>
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="160"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="60"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblSimWatts" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <Slider x:Name="SimWattsSlider" Grid.Column="1" Minimum="20" Maximum="550" Value="195" IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center" ValueChanged="Sim_Changed"/>
+                                    <TextBlock x:Name="SimWattsLabel" Grid.Column="2" Text="195 W" VerticalAlignment="Center" FontWeight="Bold" Foreground="#F59E0B" Margin="8,0,0,0"/>
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Outage History -->
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,10">
+                                <TextBlock x:Name="LblOutagesHeader" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                <Button x:Name="BtnClearOutages" Style="{StaticResource GhostBtnStyle}" HorizontalAlignment="Right" Click="ClearOutages_Click"/>
+                            </Grid>
+
+                            <DataGrid x:Name="OutagesGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                      Background="#0F1524" RowBackground="#141C2E" AlternatingRowBackground="#182238"
+                                      Foreground="White" BorderThickness="0" MaxHeight="220" HorizontalGridLinesBrush="#1AFFFFFF">
+                                <DataGrid.ColumnHeaderStyle>
+                                    <Style TargetType="DataGridColumnHeader">
+                                        <Setter Property="Background" Value="#1E293B"/>
+                                        <Setter Property="Foreground" Value="#CBD5E1"/>
+                                        <Setter Property="Padding" Value="8,6"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="FontSize" Value="11.5"/>
+                                    </Style>
+                                </DataGrid.ColumnHeaderStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn x:Name="ColStart" Header="Started" Binding="{Binding StartTime, StringFormat=dd.MM HH:mm:ss}" Width="120"/>
+                                    <DataGridTextColumn x:Name="ColDuration" Header="Duration" Binding="{Binding DurationText}" Width="105"/>
+                                    <DataGridTextColumn x:Name="ColCharge" Header="Charge" Binding="{Binding DeltaPercentText}" Width="105"/>
+                                    <DataGridTextColumn x:Name="ColPeak" Header="Peak (W)" Binding="{Binding PeakOutputWatts, StringFormat={}{0:F0} W}" Width="85"/>
+                                    <DataGridTextColumn x:Name="ColVoltBefore" Header="Grid before" Binding="{Binding MinGridVoltageBefore, StringFormat={}{0:F0} V}" Width="95"/>
+                                    <DataGridTextColumn x:Name="ColNotes" Header="Notes" Binding="{Binding Notes}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>

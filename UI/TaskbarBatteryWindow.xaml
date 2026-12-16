@@ -1,0 +1,77 @@
+<Window x:Class="UpsDeck.UI.TaskbarBatteryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="EcoFlow Taskbar Battery"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="False"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize"
+        SizeToContent="Manual"
+        Width="76" Height="32"
+        MinWidth="40" MinHeight="24"
+        MouseLeftButtonUp="Root_MouseLeftButtonUp"
+        MouseRightButtonUp="Root_MouseRightButtonUp"
+        MouseEnter="Root_MouseEnter"
+        MouseLeave="Root_MouseLeave">
+    <Border x:Name="HoverPill"
+            CornerRadius="6"
+            Background="#01000000"
+            Padding="8,6"
+            Cursor="Hand">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- Power State Cue (Plug / Bolt — sits neatly beside the battery so it never covers charge bar!) -->
+            <Viewbox x:Name="PlugIcon" Width="13" Height="15" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed">
+                <Canvas Width="14" Height="16">
+                    <Rectangle Fill="#F1F5F9" Width="2.2" Height="4.5" Canvas.Left="3" Canvas.Top="0.5" RadiusX="0.8" RadiusY="0.8"/>
+                    <Rectangle Fill="#F1F5F9" Width="2.2" Height="4.5" Canvas.Left="8.8" Canvas.Top="0.5" RadiusX="0.8" RadiusY="0.8"/>
+                    <Rectangle Fill="#F1F5F9" Width="10.4" Height="6.0" Canvas.Left="1.8" Canvas.Top="4.5" RadiusX="2.2" RadiusY="2.2"/>
+                    <Rectangle Fill="#F1F5F9" Width="2.6" Height="5.0" Canvas.Left="5.7" Canvas.Top="10.2" RadiusX="1" RadiusY="1"/>
+                </Canvas>
+            </Viewbox>
+
+            <Viewbox x:Name="BoltIcon" Width="12" Height="16" Margin="0,0,4,0" VerticalAlignment="Center" Visibility="Collapsed">
+                <Canvas Width="12" Height="16">
+                    <Polygon Fill="#38BDF8" Points="7.5,0 1,9 5.5,9 4,16 11,6.5 6.5,6.5"/>
+                </Canvas>
+            </Viewbox>
+
+            <!-- True 2:1 Elongated Windows 11 / Android Battery (38px wide x 19px tall!) -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border x:Name="BatteryFrame"
+                        Width="38" Height="19"
+                        CornerRadius="4"
+                        BorderBrush="#F1F5F9"
+                        BorderThickness="1.8"
+                        Background="#B80D1320"
+                        Padding="2.2">
+                    <Grid>
+                        <Border x:Name="BatteryFill"
+                                CornerRadius="2"
+                                Background="#22C55E"
+                                HorizontalAlignment="Left"
+                                Width="30"/>
+                    </Grid>
+                </Border>
+                <Border x:Name="BatteryNub"
+                        Width="3" Height="8"
+                        CornerRadius="0,1.5,1.5,0"
+                        Background="#F1F5F9"
+                        Margin="1,0,0,0"
+                        VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- Optional crisp percentage label -->
+            <TextBlock x:Name="PercentLabel"
+                       Text="100%"
+                       FontFamily="Segoe UI"
+                       FontSize="12.5"
+                       FontWeight="SemiBold"
+                       Foreground="#F8FAFC"
+                       VerticalAlignment="Center"
+                       Margin="6,0,0,0"/>
+        </StackPanel>
+    </Border>
+</Window>

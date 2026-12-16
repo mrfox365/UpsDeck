@@ -1,0 +1,133 @@
+<Window x:Class="UpsDeck.UI.DesktopWidgetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:UpsDeck.UI"
+        Title="UpsDeck Widget"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown">
+    <Border x:Name="CardBorder"
+            CornerRadius="18"
+            Background="#EE111622"
+            BorderBrush="#38FFFFFF"
+            BorderThickness="1.2"
+            Padding="14,12"
+            Margin="4">
+        <StackPanel>
+            <!-- Top header with quick actions -->
+            <Grid Margin="0,0,0,8">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#22C55E" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="WidgetDeviceName" Text="UpsDeck" FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD5E1" MaxWidth="145" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="EcoBtn" Content="🍃" ToolTip="Toggle Energy Saver"
+                            Width="22" Height="22" Background="#1AFFFFFF" Foreground="#CBD5E1"
+                            BorderThickness="0" Cursor="Hand" FontSize="11" Margin="0,0,4,0"
+                            Click="Eco_Click"/>
+                    <Button x:Name="ToggleModeBtn" Content="⤢" ToolTip="Compact / Extended"
+                            Width="22" Height="22" Background="#1AFFFFFF" Foreground="#CBD5E1"
+                            BorderThickness="0" Cursor="Hand" FontSize="11" Margin="0,0,4,0"
+                            Click="ToggleMode_Click"/>
+                    <Button x:Name="PinBtn" Content="📌" ToolTip="Закріпити / Розблокувати позицію"
+                            Width="22" Height="22" Background="#1AFFFFFF" Foreground="#CBD5E1"
+                            BorderThickness="0" Cursor="Hand" FontSize="10" Margin="0,0,4,0"
+                            Click="Pin_Click"/>
+                    <Button Content="⚙" ToolTip="Відкрити головне вікно"
+                            Width="22" Height="22" Background="#1AFFFFFF" Foreground="#CBD5E1"
+                            BorderThickness="0" Cursor="Hand" FontSize="11"
+                            Click="OpenMain_Click"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Compact core section: Circular Gauge + In/Out Watts + Wall Voltage -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="132"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="128"/>
+                </Grid.ColumnDefinitions>
+
+                <ui:CircularGaugeControl x:Name="Gauge" Width="132" Height="132" GaugeSize="132" StrokeWidth="8.5"/>
+
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <!-- Input Watts -->
+                    <Border CornerRadius="9" Background="#14FFFFFF" Padding="9,6" Margin="0,0,0,6">
+                        <Grid>
+                            <TextBlock x:Name="WidgetInLabel" Text="Input" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="InputWattsText" Text="0 W" FontSize="13.5" FontWeight="Bold"
+                                       Foreground="#38BDF8" HorizontalAlignment="Right"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Output Watts -->
+                    <Border CornerRadius="9" Background="#14FFFFFF" Padding="9,6" Margin="0,0,0,6">
+                        <Grid>
+                            <TextBlock x:Name="WidgetOutLabel" Text="Output" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="OutputWattsText" Text="0 W" FontSize="13.5" FontWeight="Bold"
+                                       Foreground="#F59E0B" HorizontalAlignment="Right"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Wall Grid Voltage -->
+                    <Border x:Name="VoltageCard" CornerRadius="9" Background="#14FFFFFF" Padding="9,6">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock x:Name="WidgetGridLabel" Text="Grid" FontSize="10.5" Foreground="#94A3B8"/>
+                                <TextBlock x:Name="FreqText" Text="50 Hz" FontSize="9.5" Foreground="#64748B"/>
+                            </StackPanel>
+                            <TextBlock x:Name="VoltageText" Text="— V" FontSize="14" FontWeight="Bold"
+                                       Foreground="#22C55E" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- Extended per-output section -->
+            <StackPanel x:Name="ExtendedPanel" Visibility="Collapsed" Margin="0,10,0,0">
+                <Border Height="1" Background="#22FFFFFF" Margin="0,0,0,8"/>
+                <TextBlock x:Name="WidgetPortsHeader" Text="OUTPUTS BY PORT" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,6"/>
+
+                <UniformGrid Columns="2" Margin="0,0,0,6">
+                    <Border CornerRadius="8" Background="#12FFFFFF" Padding="8,5" Margin="0,0,3,4">
+                        <Grid>
+                            <TextBlock Text="⚡ 220V AC" FontSize="10" Foreground="#94A3B8"/>
+                            <TextBlock x:Name="AcOutText" Text="0 W" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="White" HorizontalAlignment="Right"/>
+                        </Grid>
+                    </Border>
+                    <Border CornerRadius="8" Background="#12FFFFFF" Padding="8,5" Margin="3,0,0,4">
+                        <Grid>
+                            <TextBlock Text="🔌 USB-C" FontSize="10" Foreground="#94A3B8"/>
+                            <TextBlock x:Name="UsbCOutText" Text="0 W" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="White" HorizontalAlignment="Right"/>
+                        </Grid>
+                    </Border>
+                    <Border CornerRadius="8" Background="#12FFFFFF" Padding="8,5" Margin="0,0,3,0">
+                        <Grid>
+                            <TextBlock Text="🔌 USB-A" FontSize="10" Foreground="#94A3B8"/>
+                            <TextBlock x:Name="UsbAOutText" Text="0 W" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="White" HorizontalAlignment="Right"/>
+                        </Grid>
+                    </Border>
+                    <Border CornerRadius="8" Background="#12FFFFFF" Padding="8,5" Margin="3,0,0,0">
+                        <Grid>
+                            <TextBlock Text="🔋 DC 12V" FontSize="10" Foreground="#94A3B8"/>
+                            <TextBlock x:Name="DcOutText" Text="0 W" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="White" HorizontalAlignment="Right"/>
+                        </Grid>
+                    </Border>
+                </UniformGrid>
+
+                <Grid Margin="2,2,2,0">
+                    <TextBlock x:Name="TempSummaryText" Text="Темп: ІНВ —°C • АКБ —°C" FontSize="10" Foreground="#94A3B8"/>
+                    <TextBlock x:Name="SolarText" Text="" FontSize="10" Foreground="#38BDF8" HorizontalAlignment="Right"/>
+                </Grid>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>
