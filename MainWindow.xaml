@@ -33,7 +33,7 @@
                         <StackPanel VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="UpsDeck" FontSize="15.5" FontWeight="Bold" Foreground="White"/>
-                                <TextBlock Text="v1.0" FontSize="10" Foreground="#38BDF8" VerticalAlignment="Bottom" Margin="5,0,0,2"/>
+                                <TextBlock Text="v1.0.1" FontSize="10" Foreground="#38BDF8" VerticalAlignment="Bottom" Margin="5,0,0,2"/>
                             </StackPanel>
                             <TextBlock x:Name="AppSubtitleText" Text="UPS &amp; Power Monitor" FontSize="11" Foreground="#64748B"/>
                         </StackPanel>
@@ -299,7 +299,7 @@
                                 <CheckBox x:Name="ChkAlertFullCharge" Checked="AlertCommon_Changed" Unchecked="AlertCommon_Changed"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                     <Slider x:Name="FullChargeSlider" Minimum="80" Maximum="100" Width="120" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="AlertCommon_Changed"/>
-                                    <TextBox x:Name="FullChargeBox" Width="48" Margin="8,0,0,0" TextAlignment="Center" LostFocus="FullChargeBox_LostFocus"/>
+                                    <TextBox x:Name="FullChargeBox" Width="70" Margin="8,0,0,0" TextAlignment="Center" LostFocus="FullChargeBox_LostFocus"/>
                                     <TextBlock Text="%" VerticalAlignment="Center" Margin="4,0,0,0" Foreground="#94A3B8"/>
                                 </StackPanel>
                             </Grid>
@@ -315,7 +315,7 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="190"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="70"/>
+                                    <ColumnDefinition Width="78"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="LblVoltMin" VerticalAlignment="Center" Foreground="#CBD5E1"/>
                                 <Slider x:Name="VoltMinSlider" Grid.Column="1" Minimum="160" Maximum="215" IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="8,0" ValueChanged="VoltMinSlider_ValueChanged"/>
@@ -326,7 +326,7 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="190"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="70"/>
+                                    <ColumnDefinition Width="78"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="LblVoltMax" VerticalAlignment="Center" Foreground="#CBD5E1"/>
                                 <Slider x:Name="VoltMaxSlider" Grid.Column="1" Minimum="225" Maximum="265" IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="8,0" ValueChanged="VoltMaxSlider_ValueChanged"/>
@@ -535,7 +535,7 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="180"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="62"/>
+                                    <ColumnDefinition Width="76"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="LblCritLevel" VerticalAlignment="Center" Foreground="#CBD5E1"/>
                                 <Slider x:Name="CritPctSlider" Grid.Column="1" Minimum="5" Maximum="40" IsSnapToTickEnabled="True" Margin="8,0" VerticalAlignment="Center" ValueChanged="CritPctSlider_ValueChanged"/>
@@ -557,7 +557,7 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="180"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="62"/>
+                                    <ColumnDefinition Width="76"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="LblCritTimer" VerticalAlignment="Center" Foreground="#CBD5E1"/>
                                 <Slider x:Name="CritSecSlider" Grid.Column="1" Minimum="15" Maximum="120" IsSnapToTickEnabled="True" TickFrequency="5" Margin="8,0" VerticalAlignment="Center" ValueChanged="CritSecSlider_ValueChanged"/>
@@ -588,7 +588,7 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="175"/>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="56"/>
+                                        <ColumnDefinition Width="76"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="LblGreenFrom" VerticalAlignment="Center" Foreground="#86EFAC"/>
                                     <Slider x:Name="TrayGreenSlider" Grid.Column="1" Minimum="35" Maximum="95" IsSnapToTickEnabled="True" Margin="8,0" VerticalAlignment="Center" ValueChanged="TrayColorSlider_ValueChanged"/>
@@ -599,7 +599,7 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="175"/>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="56"/>
+                                        <ColumnDefinition Width="76"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="LblYellowFrom" VerticalAlignment="Center" Foreground="#FDE047"/>
                                     <Slider x:Name="TrayYellowSlider" Grid.Column="1" Minimum="5" Maximum="85" IsSnapToTickEnabled="True" Margin="8,0" VerticalAlignment="Center" ValueChanged="TrayColorSlider_ValueChanged"/>
@@ -707,7 +707,7 @@
                                         <ColumnDefinition Width="210"/>
                                         <ColumnDefinition Width="180"/>
                                         <ColumnDefinition Width="52"/>
-                                        <ColumnDefinition Width="80"/>
+                                        <ColumnDefinition Width="94"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="LblLanClientHost" VerticalAlignment="Center" Foreground="#CBD5E1"/>
@@ -727,7 +727,7 @@
                                         <ColumnDefinition Width="210"/>
                                         <ColumnDefinition Width="180"/>
                                         <ColumnDefinition Width="52"/>
-                                        <ColumnDefinition Width="80"/>
+                                        <ColumnDefinition Width="94"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="LblNutHost" VerticalAlignment="Center" Foreground="#CBD5E1"/>
                                     <TextBox x:Name="TxtNutHost" Grid.Column="1" Margin="0,0,10,0" LostFocus="ConnField_LostFocus"/>
@@ -790,7 +790,7 @@
                             <Grid x:Name="PanelLanServerSettings" Visibility="Collapsed" Margin="22,0,0,2">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="130"/>
-                                    <ColumnDefinition Width="80"/>
+                                    <ColumnDefinition Width="94"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="LblLanServerPort" VerticalAlignment="Center" Foreground="#CBD5E1"/>
@@ -843,7 +843,7 @@
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="210"/>
-                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="100"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="LblCapWh" VerticalAlignment="Center" Foreground="#CBD5E1"/>

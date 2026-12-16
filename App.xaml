@@ -131,6 +131,9 @@
                                           VerticalScrollBarVisibility="Hidden"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="TextAlignment" Value="Center">
+                                <Setter TargetName="bd" Property="Padding" Value="4,0"/>
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#475569"/>
                             </Trigger>

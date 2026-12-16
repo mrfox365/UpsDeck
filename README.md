@@ -1,4 +1,4 @@
-# ⚡ UpsDeck v1.0
+# ⚡ UpsDeck v1.0.1
 
 **Turn your UPS or portable power station into a native laptop-like battery experience on Windows 11 / 10.**
 
@@ -37,7 +37,7 @@
 
 ### 🚀 Quick Start (No Installation Required)
 
-1. Download **`UpsDeck-v1.0.0-win-x64-standalone.exe`** from [Releases](../../releases).
+1. Download **`UpsDeck-v1.0.1-win-x64-standalone.exe`** from [Releases](../../releases).
 2. Place it in any folder you like and run `UpsDeck.exe` (zero runtime or framework installation required).
 3. Settings are automatically saved to `%LOCALAPPDATA%\UpsDeck\settings.json`.
 4. *(Optional)* Open **History & System** to enable **Start with Windows** or click **Create Desktop Shortcut**.
@@ -92,7 +92,7 @@ dotnet build UpsDeck.csproj -c Release
 
 ### 🚀 Швидкий запуск
 
-1. Завантажте **`UpsDeck-v1.0.0-win-x64-standalone.exe`** у розділі [Releases](../../releases).
+1. Завантажте **`UpsDeck-v1.0.1-win-x64-standalone.exe`** у розділі [Releases](../../releases).
 2. Помістіть файл у будь-яку зручну папку та запустіть `UpsDeck.exe` — встановлювати .NET чи додаткові компоненти не потрібно.
 3. У розділі **Історія та система** можна в 1 клік створити ярлик на робочому столі та налаштувати автозапуск із високим пріоритетом.
 
