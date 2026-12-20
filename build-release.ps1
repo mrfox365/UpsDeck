@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$Version = "1.0.1"
+$Version = "1.1.0"
 $Project = Join-Path $PSScriptRoot "UpsDeck.csproj"
 $ReleaseDir = Join-Path $PSScriptRoot "release"
 $StandaloneTmp = Join-Path $ReleaseDir "_standalone_tmp"

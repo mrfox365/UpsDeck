@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using UpsDeck.Models;
@@ -17,13 +18,14 @@ public sealed class TelemetryService : IDisposable
     public LanBridgeService LanBridge { get; } = new();
     public AppSettings Settings { get; set; }
     public TelemetrySnapshot Latest { get; private set; } = new();
-    public List<TelemetryHistoryPoint> History { get; } = new(120);
+    public List<TelemetryHistoryPoint> History { get; } = new(180);
 
     // Simulator state (for safe testing without unplugging real UPS)
     public bool SimulationEnabled { get; set; }
     public int SimChargePercent { get; set; } = 65;
     public bool SimOnGrid { get; set; } = false;
     public bool SimCharging { get; set; } = false;
+    public bool SimVoltageProtection { get; set; } = false;
     public double SimOutputWatts { get; set; } = 195.0;
     public double SimGridVoltage { get; set; } = 219.5;
 
@@ -58,8 +60,10 @@ public sealed class TelemetryService : IDisposable
 
     private async Task PollLoopAsync(CancellationToken ct)
     {
+        var sw = new Stopwatch();
         while (!ct.IsCancellationRequested)
         {
+            sw.Restart();
             try
             {
                 var snap = CaptureSnapshot(forceRefresh: false);
@@ -67,10 +71,13 @@ public sealed class TelemetryService : IDisposable
             }
             catch { }
 
-            int delaySec = Math.Clamp(Settings.PollIntervalSeconds, 2, 30);
+            double intervalSec = Math.Clamp(Settings.PollIntervalSeconds, 0.5, 30.0);
+            int targetMs = (int)Math.Round(intervalSec * 1000.0);
+            // Always keep at least 150ms idle gap after USB I/O so EcoFlow MCU is never flooded!
+            int sleepMs = Math.Max(150, targetMs - (int)sw.ElapsedMilliseconds);
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(delaySec), ct);
+                await Task.Delay(sleepMs, ct);
             }
             catch (TaskCanceledException)
             {
@@ -118,8 +125,8 @@ public sealed class TelemetryService : IDisposable
                 UsbCOutputWatts = 5.2,
                 UsbAOutputWatts = 0,
                 DcOutputWatts = 0,
-                GridVoltage = SimOnGrid ? SimGridVoltage : 0,
-                GridFrequencyHz = SimOnGrid ? 50 : 0,
+                GridVoltage = (SimOnGrid || SimVoltageProtection) ? SimGridVoltage : 0,
+                GridFrequencyHz = (SimOnGrid || SimVoltageProtection) ? 50 : 0,
                 OutputFrequencyHz = 50,
                 RatedOutputWatts = 600,
                 DesignCapacityMah = 12800,
@@ -170,7 +177,7 @@ public sealed class TelemetryService : IDisposable
                     GridVoltage = snap.GridVoltage,
                     ChargePercent = snap.ChargePercent
                 });
-                if (History.Count > 120)
+                if (History.Count > 180)
                     History.RemoveAt(0);
             }
         }

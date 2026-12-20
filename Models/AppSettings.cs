@@ -136,7 +136,7 @@ public sealed class AppSettings
 
     // Polling & System
     public string Language { get; set; } = "auto"; // "auto", "en", "uk", "ru"
-    public int PollIntervalSeconds { get; set; } = 3;
+    public double PollIntervalSeconds { get; set; } = 3.0;
     public bool StartWithWindows { get; set; } = false;
     public StartupPriorityMode StartupMode { get; set; } = StartupPriorityMode.Disabled;
     public bool StartMinimizedToTray { get; set; } = false;
@@ -201,6 +201,13 @@ public sealed class AppSettings
     public string TwinkleTrayExePath { get; set; } = "";
     public int BrightnessOnAc { get; set; } = 80;
     public int BrightnessOnBattery { get; set; } = 35;
+    public double BrightnessFadeDurationSeconds { get; set; } = 1.5; // 0 = instant, 0.5..10s smooth fade
+
+    // Anti-Spam / Anti-Flap Stabilization (prevents profile & brightness flickering during unstable grid!)
+    public bool AntiSpamEnabled { get; set; } = true;
+    public int AntiSpamGridLostDelaySeconds { get; set; } = 3;     // Ignore micro-blips before entering Eco (0..15s)
+    public int AntiSpamGridStableSeconds { get; set; } = 30;       // Grid must stay stably in-bounds before exiting Eco (5..180s)
+    public int AntiSpamChargeDeltaPercent { get; set; } = 2;       // +N% charge recovery before exiting Eco (0=timer only, auto-bypassed at >=99% or Bypass)
 
     // Wallpaper Engine Integration (auto-detected from Steam or custom path)
     public bool WallpaperEngineEnabled { get; set; } = true;

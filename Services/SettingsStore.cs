@@ -40,7 +40,11 @@ public static class SettingsStore
                         new() { Enabled = true, ThresholdPercent = 60, TargetProfile = PowerProfileId.MediumEco },
                         new() { Enabled = true, ThresholdPercent = 30, TargetProfile = PowerProfileId.MaxEco }
                     };
-                    s.PollIntervalSeconds = Math.Clamp(s.PollIntervalSeconds, 2, 30);
+                    s.PollIntervalSeconds = Math.Clamp(Math.Round(s.PollIntervalSeconds * 2.0) / 2.0, 0.5, 30.0);
+                    s.BrightnessFadeDurationSeconds = Math.Clamp(Math.Round(s.BrightnessFadeDurationSeconds * 2.0) / 2.0, 0.0, 10.0);
+                    s.AntiSpamGridLostDelaySeconds = Math.Clamp(s.AntiSpamGridLostDelaySeconds, 0, 30);
+                    s.AntiSpamGridStableSeconds = Math.Clamp(s.AntiSpamGridStableSeconds, 0, 300);
+                    s.AntiSpamChargeDeltaPercent = Math.Clamp(s.AntiSpamChargeDeltaPercent, 0, 15);
                     s.TrayGreenMinPercent = Math.Clamp(s.TrayGreenMinPercent, 20, 99);
                     s.TrayYellowMinPercent = Math.Clamp(s.TrayYellowMinPercent, 5, s.TrayGreenMinPercent - 1);
                     s.WidgetOpacity = Math.Clamp(s.WidgetOpacity, 0.35, 1.0);

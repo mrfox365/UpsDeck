@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using UpsDeck.Models;
@@ -9,7 +10,8 @@ namespace UpsDeck.Services;
 
 /// <summary>
 /// Evaluates live telemetry against all user alert rules, voltage bounds,
-/// laptop-mode power plan / Twinkle Tray transitions, outage logging, and critical actions.
+/// hybrid anti-spam / anti-flap stabilization, voltage protection detection,
+/// laptop-mode power profiles, outage logging, and critical actions.
 /// </summary>
 public sealed class AlertEngine
 {
@@ -17,7 +19,23 @@ public sealed class AlertEngine
     public List<OutageRecord> Outages { get; }
 
     private bool _hasBaseline;
-    private bool _wasOnGrid = true;
+    private bool _wasRawOnGrid = true;
+    private bool _effectiveOnGrid = true;
+
+    // Anti-spam / anti-flap state
+    private DateTime? _pendingBatterySince;
+    private DateTime? _pendingGridStableSince;
+    private DateTime? _continuousBypassSince;
+    private int? _gridReturnBaseCharge;
+    private readonly Queue<DateTime> _recentFlaps = new();
+
+    // Voltage protection tracking
+    private double _lastKnownGridVoltage = 220;
+    private double _lastOutOfRangeVoltage;
+    private DateTime _lastOutOfRangeVoltageTime = DateTime.MinValue;
+    private bool _voltageProtectionLatched;
+
+    // Alert deduplication & critical countdown
     private readonly HashSet<string> _triggeredRuleIds = new();
     private bool _fullChargeTriggered;
     private DateTime _lastVoltageAlertTime = DateTime.MinValue;
@@ -25,11 +43,16 @@ public sealed class AlertEngine
     private bool _criticalTriggeredThisDischarge;
     private CriticalCountdownWindow? _activeCountdown;
     private OutageRecord? _activeOutage;
-    private double _lastKnownGridVoltage = 220;
 
     public PowerProfileId ActiveProfile { get; private set; } = PowerProfileId.Normal;
     public bool IsEnergySaverActive => ActiveProfile != PowerProfileId.Normal;
     public bool IsManualOverride { get; private set; }
+
+    // Live diagnostics for Dashboard & Widget UI
+    public bool IsVoltageProtectionActive { get; private set; }
+    public double VoltageProtectionTriggerV { get; private set; }
+    public bool IsAntiSpamHolding { get; private set; }
+    public string AntiSpamStatusText { get; private set; } = "";
 
     public event Action? OutagesChanged;
     public event Action? EnergySaverStateChanged;
@@ -46,43 +69,54 @@ public sealed class AlertEngine
         _fullChargeTriggered = false;
         _criticalTriggeredThisDischarge = false;
         _criticalSnoozeUntil = DateTime.MinValue;
+        _pendingBatterySince = null;
+        _pendingGridStableSince = null;
+        _continuousBypassSince = null;
+        _gridReturnBaseCharge = null;
+        _recentFlaps.Clear();
+        _voltageProtectionLatched = false;
+        IsVoltageProtectionActive = false;
+        VoltageProtectionTriggerV = 0;
+        IsAntiSpamHolding = false;
+        AntiSpamStatusText = "";
     }
 
     public void Process(TelemetrySnapshot snap)
     {
         if (!snap.IsConnected) return;
 
-        bool onGrid = snap.FlowState != PowerFlowState.Discharging;
-        if (onGrid && snap.GridVoltage > 50)
-            _lastKnownGridVoltage = snap.GridVoltage;
+        var now = DateTime.Now;
+        bool rawOnGrid = snap.FlowState != PowerFlowState.Discharging;
+
+        // Track live AC voltage & detect Voltage Protection state
+        UpdateVoltageProtectionState(snap, rawOnGrid, now);
 
         if (!_hasBaseline)
         {
             _hasBaseline = true;
-            _wasOnGrid = onGrid;
+            _wasRawOnGrid = rawOnGrid;
+            _effectiveOnGrid = rawOnGrid;
 
-            if (!onGrid)
+            if (!rawOnGrid)
             {
-                // PC booted while grid power was ALREADY out!
-                // Immediately engage Energy Saver (Power Plan + Monitor Brightness) and log outage.
                 foreach (var r in Settings.BatteryDropRules)
                     if (snap.ChargePercent <= r.ThresholdPercent)
                         _triggeredRuleIds.Add(r.Id);
 
                 _activeOutage = new OutageRecord
                 {
-                    StartTime = DateTime.Now,
+                    StartTime = now,
                     StartPercent = snap.ChargePercent,
                     EndPercent = snap.ChargePercent,
                     PeakOutputWatts = snap.TotalOutputWatts,
-                    MinGridVoltageBefore = 0,
+                    MinGridVoltageBefore = snap.GridVoltage >= 5.0 ? snap.GridVoltage : 0,
                     Notes = snap.IsSimulated ? Loc.T("SimStatus") : Loc.T("OutageStartedOnBattery")
                 };
                 Outages.Insert(0, _activeOutage);
                 SettingsStore.SaveOutages(Outages);
                 OutagesChanged?.Invoke();
 
-                var targetProf = EvaluateAutoProfile(snap);
+                var targetProf = EvaluateAutoProfile(snap, allowRelaxHysteresis: false);
                 ApplyPowerProfile(targetProf, isManual: false);
 
                 if (Settings.AlertOnPowerLost)
@@ -99,7 +133,6 @@ public sealed class AlertEngine
             }
             else
             {
-                // PC booted on AC grid — if it was previously left in Battery Power Plan (e.g. after hibernate), restore Normal profile!
                 ActiveProfile = PowerProfileId.Normal;
                 IsManualOverride = false;
                 if (Settings.AutoSwitchPowerPlan && !string.IsNullOrWhiteSpace(Settings.AcPowerPlanGuid) && !string.IsNullOrWhiteSpace(Settings.BatteryPowerPlanGuid))
@@ -116,19 +149,20 @@ public sealed class AlertEngine
             return;
         }
 
-        // 1. Grid <-> Battery transition
-        if (_wasOnGrid && !onGrid)
+        // Track raw Grid <-> Battery flips over a rolling 5-minute window to detect voltage storms
+        if (rawOnGrid != _wasRawOnGrid)
         {
-            OnGridLost(snap);
+            _recentFlaps.Enqueue(now);
+            _wasRawOnGrid = rawOnGrid;
         }
-        else if (!_wasOnGrid && onGrid)
-        {
-            OnGridRestored(snap);
-        }
-        _wasOnGrid = onGrid;
+        while (_recentFlaps.Count > 0 && (now - _recentFlaps.Peek()).TotalSeconds > 300)
+            _recentFlaps.Dequeue();
 
-        // Track active outage stats & evaluate dynamic % power profile rules while discharging
-        if (!onGrid)
+        // 1. Hybrid Anti-Spam / Anti-Flap State Machine for Effective Grid <-> Battery transitions
+        ProcessGridTransitionWithAntiSpam(snap, rawOnGrid, now);
+
+        // Track active outage stats & evaluate dynamic % power profile rules while effectively on battery
+        if (!_effectiveOnGrid)
         {
             if (_activeOutage != null)
             {
@@ -137,9 +171,10 @@ public sealed class AlertEngine
                     _activeOutage.PeakOutputWatts = snap.TotalOutputWatts;
             }
 
-            if (!IsManualOverride && Settings.UseDynamicProfileRules)
+            // Only step dynamic profiles while actually discharging (don't bump up/down during grid stabilization hold)
+            if (!rawOnGrid && !IsManualOverride && Settings.UseDynamicProfileRules)
             {
-                var desired = EvaluateAutoProfile(snap);
+                var desired = EvaluateAutoProfile(snap, allowRelaxHysteresis: true);
                 if (desired != ActiveProfile)
                 {
                     ApplyPowerProfile(desired, isManual: false);
@@ -161,11 +196,11 @@ public sealed class AlertEngine
         {
             if (!rule.Enabled) continue;
 
-            if (snap.ChargePercent >= rule.ThresholdPercent + hyst)
+            if (snap.ChargePercent >= Math.Min(100, rule.ThresholdPercent + hyst))
             {
                 _triggeredRuleIds.Remove(rule.Id);
             }
-            else if (!onGrid && snap.ChargePercent <= rule.ThresholdPercent && !_triggeredRuleIds.Contains(rule.Id))
+            else if (!rawOnGrid && snap.ChargePercent <= rule.ThresholdPercent && !_triggeredRuleIds.Contains(rule.Id))
             {
                 _triggeredRuleIds.Add(rule.Id);
                 string title = string.IsNullOrWhiteSpace(rule.CustomTitle)
@@ -185,7 +220,7 @@ public sealed class AlertEngine
         {
             if (snap.ChargePercent <= Settings.FullChargeNotifyPercent - hyst)
                 _fullChargeTriggered = false;
-            else if (onGrid && snap.ChargePercent >= Settings.FullChargeNotifyPercent && !_fullChargeTriggered)
+            else if (rawOnGrid && snap.ChargePercent >= Settings.FullChargeNotifyPercent && !_fullChargeTriggered)
             {
                 _fullChargeTriggered = true;
                 ShowAlert(
@@ -199,30 +234,32 @@ public sealed class AlertEngine
             }
         }
 
-        // 4. Unstable Wall Voltage Alert (while on grid!)
-        if (Settings.AlertOnUnstableVoltage && onGrid && snap.GridVoltage > 50)
+        // 4. Unstable Wall Voltage Alert (works both on grid AND when station enters voltage protection with live V)
+        if (Settings.AlertOnUnstableVoltage && snap.GridVoltage >= 5.0)
         {
             bool low = snap.GridVoltage < Settings.VoltageMinThreshold;
             bool high = snap.GridVoltage > Settings.VoltageMaxThreshold;
-            if ((low || high) && (DateTime.Now - _lastVoltageAlertTime).TotalSeconds >= 45)
+            if ((low || high) && (now - _lastVoltageAlertTime).TotalSeconds >= 45)
             {
-                _lastVoltageAlertTime = DateTime.Now;
-                string kind = low ? Loc.T("NotifLowVoltTitle") : Loc.T("NotifHighVoltTitle");
+                _lastVoltageAlertTime = now;
+                string kind = IsVoltageProtectionActive
+                    ? Loc.T("VoltProtection")
+                    : (low ? Loc.T("NotifLowVoltTitle") : Loc.T("NotifHighVoltTitle"));
                 ShowAlert(
                     kind,
                     $"{snap.GridVoltage:F1} V ({snap.GridFrequencyHz} Hz) • {Settings.VoltageMinThreshold}–{Settings.VoltageMaxThreshold} V",
                     $"{snap.GridVoltage:F0} V",
-                    "⚡",
+                    IsVoltageProtectionActive ? "🛡" : "⚡",
                     Settings.VoltageAlertSeverity,
-                    Color.FromRgb(249, 115, 22),
+                    IsVoltageProtectionActive ? Color.FromRgb(239, 68, 68) : Color.FromRgb(249, 115, 22),
                     true);
             }
         }
 
-        // 5. Critical Battery Action (Laptop auto-hibernate/sleep/shutdown)
+        // 5. Critical Battery Action (ALWAYS cancels immediately on raw AC return for safety!)
         if (Settings.CriticalActionEnabled && Settings.CriticalAction != CriticalActionType.None)
         {
-            if (onGrid)
+            if (rawOnGrid)
             {
                 _criticalTriggeredThisDischarge = false;
                 if (_activeCountdown != null)
@@ -236,12 +273,215 @@ public sealed class AlertEngine
             }
             else if (snap.ChargePercent <= Settings.CriticalActionPercent
                      && !_criticalTriggeredThisDischarge
-                     && DateTime.Now >= _criticalSnoozeUntil
+                     && now >= _criticalSnoozeUntil
                      && _activeCountdown == null)
             {
                 _criticalTriggeredThisDischarge = true;
                 TriggerCriticalCountdown(snap);
             }
+        }
+    }
+
+    private void UpdateVoltageProtectionState(TelemetrySnapshot snap, bool rawOnGrid, DateTime now)
+    {
+        bool hasVoltageSensor = snap.GridVoltage >= 5.0;
+        bool outOfRange = hasVoltageSensor
+            && (snap.GridVoltage < Settings.VoltageMinThreshold || snap.GridVoltage > Settings.VoltageMaxThreshold);
+
+        if (hasVoltageSensor)
+        {
+            _lastKnownGridVoltage = snap.GridVoltage;
+            if (outOfRange)
+            {
+                _lastOutOfRangeVoltage = snap.GridVoltage;
+                _lastOutOfRangeVoltageTime = now;
+            }
+        }
+
+        if (!rawOnGrid)
+        {
+            if (hasVoltageSensor)
+            {
+                // Station reports live wall voltage while refusing AC bypass -> definite Voltage Protection!
+                _voltageProtectionLatched = true;
+                IsVoltageProtectionActive = true;
+                VoltageProtectionTriggerV = snap.GridVoltage;
+            }
+            else if (_voltageProtectionLatched || (now - _lastOutOfRangeVoltageTime).TotalSeconds <= 18.0)
+            {
+                // Station physically opened its AC relay (reporting 0 V) right after out-of-range voltage!
+                _voltageProtectionLatched = true;
+                IsVoltageProtectionActive = true;
+                VoltageProtectionTriggerV = _lastOutOfRangeVoltage;
+            }
+            else
+            {
+                IsVoltageProtectionActive = false;
+                VoltageProtectionTriggerV = 0;
+            }
+        }
+        else
+        {
+            // Back on grid: clear voltage protection latch once voltage is healthy (or no V sensor)
+            if (!outOfRange)
+            {
+                _voltageProtectionLatched = false;
+                IsVoltageProtectionActive = false;
+                VoltageProtectionTriggerV = 0;
+            }
+            else
+            {
+                // Still on grid but voltage out of range (pre-trip warning)
+                IsVoltageProtectionActive = false;
+                VoltageProtectionTriggerV = snap.GridVoltage;
+            }
+        }
+    }
+
+    private void ProcessGridTransitionWithAntiSpam(TelemetrySnapshot snap, bool rawOnGrid, DateTime now)
+    {
+        if (!Settings.AntiSpamEnabled)
+        {
+            IsAntiSpamHolding = false;
+            AntiSpamStatusText = "";
+            _pendingBatterySince = null;
+            _pendingGridStableSince = null;
+            _continuousBypassSince = null;
+            _gridReturnBaseCharge = null;
+
+            if (_effectiveOnGrid && !rawOnGrid)
+            {
+                _effectiveOnGrid = false;
+                OnGridLost(snap);
+            }
+            else if (!_effectiveOnGrid && rawOnGrid)
+            {
+                _effectiveOnGrid = true;
+                OnGridRestored(snap);
+            }
+            return;
+        }
+
+        // CASE A: Effectively on Grid, raw telemetry dropped to Battery
+        if (_effectiveOnGrid)
+        {
+            if (!rawOnGrid)
+            {
+                int entryDelay = Math.Clamp(Settings.AntiSpamGridLostDelaySeconds, 0, 30);
+                if (entryDelay == 0)
+                {
+                    _pendingBatterySince = null;
+                    _effectiveOnGrid = false;
+                    IsAntiSpamHolding = false;
+                    AntiSpamStatusText = "";
+                    OnGridLost(snap);
+                }
+                else
+                {
+                    _pendingBatterySince ??= now;
+                    double elapsed = (now - _pendingBatterySince.Value).TotalSeconds;
+                    if (elapsed >= entryDelay)
+                    {
+                        _pendingBatterySince = null;
+                        _effectiveOnGrid = false;
+                        IsAntiSpamHolding = false;
+                        AntiSpamStatusText = "";
+                        OnGridLost(snap);
+                    }
+                    else
+                    {
+                        int rem = Math.Max(1, (int)Math.Ceiling(entryDelay - elapsed));
+                        IsAntiSpamHolding = true;
+                        AntiSpamStatusText = Loc.F("AntiSpamEntryHold", rem);
+                    }
+                }
+            }
+            else
+            {
+                // Micro-blip recovered before entry delay expired -> zero switches!
+                _pendingBatterySince = null;
+                IsAntiSpamHolding = false;
+                AntiSpamStatusText = "";
+            }
+            return;
+        }
+
+        // CASE B: Effectively on Battery (Eco active), evaluating whether Grid is truly back & stable
+        if (!rawOnGrid)
+        {
+            // Still on battery (or dipped back to battery during a flap!) -> reset grid stabilization quietly!
+            _pendingGridStableSince = null;
+            _continuousBypassSince = null;
+            _gridReturnBaseCharge = null;
+            IsAntiSpamHolding = false;
+            AntiSpamStatusText = "";
+            return;
+        }
+
+        // Raw grid IS back while effectively on battery: check stability!
+        bool voltageHealthy = snap.GridVoltage < 5.0
+            || (snap.GridVoltage >= Settings.VoltageMinThreshold && snap.GridVoltage <= Settings.VoltageMaxThreshold);
+
+        if (!voltageHealthy)
+        {
+            // Voltage is still outside safe limits (e.g. 168V dancing near cutoff) -> keep holding Eco!
+            _pendingGridStableSince = null;
+            _continuousBypassSince = null;
+            IsAntiSpamHolding = true;
+            AntiSpamStatusText = Loc.F("AntiSpamUnstableV", snap.GridVoltage);
+            return;
+        }
+
+        _pendingGridStableSince ??= now;
+        _gridReturnBaseCharge ??= snap.ChargePercent;
+
+        if (snap.FlowState == PowerFlowState.Bypass)
+            _continuousBypassSince ??= now;
+        else
+            _continuousBypassSince = null;
+
+        int baseStableSec = Math.Clamp(Settings.AntiSpamGridStableSeconds, 0, 300);
+        // Adaptive storm penalty: if >= 4 flips occurred in the last 5 minutes (2+ flap cycles), double hold up to 180s
+        bool stormDetected = _recentFlaps.Count >= 4;
+        int reqStableSec = stormDetected ? Math.Min(180, Math.Max(baseStableSec * 2, 45)) : baseStableSec;
+
+        double elapsedStable = (now - _pendingGridStableSince.Value).TotalSeconds;
+        bool timeMet = elapsedStable >= reqStableSec;
+
+        int delta = Math.Clamp(Settings.AntiSpamChargeDeltaPercent, 0, 15);
+        int targetCharge = Math.Min(100, _gridReturnBaseCharge.Value + delta);
+
+        // Edge-case guards so anti-spam NEVER gets stuck:
+        // 1) delta == 0 (timer-only mode)
+        // 2) Already at >= 99% / 100% (cannot charge further!)
+        // 3) Station stays in Bypass (not charging — e.g. user set 80% charge limit in EcoFlow app) for reqStableSec
+        bool bypassGuardMet = _continuousBypassSince.HasValue
+            && (now - _continuousBypassSince.Value).TotalSeconds >= Math.Max(10, reqStableSec);
+        bool chargeMet = delta == 0
+            || snap.ChargePercent >= targetCharge
+            || snap.ChargePercent >= 99
+            || bypassGuardMet;
+
+        if (timeMet && chargeMet)
+        {
+            _pendingGridStableSince = null;
+            _continuousBypassSince = null;
+            _gridReturnBaseCharge = null;
+            _effectiveOnGrid = true;
+            IsAntiSpamHolding = false;
+            AntiSpamStatusText = "";
+            OnGridRestored(snap);
+        }
+        else
+        {
+            IsAntiSpamHolding = true;
+            int remSec = Math.Max(0, (int)Math.Ceiling(reqStableSec - elapsedStable));
+            if (!chargeMet && remSec > 0)
+                AntiSpamStatusText = Loc.F("AntiSpamHoldBoth", remSec, targetCharge);
+            else if (!chargeMet)
+                AntiSpamStatusText = Loc.F("AntiSpamHoldCharge", targetCharge);
+            else
+                AntiSpamStatusText = Loc.F("AntiSpamHoldTime", remSec);
         }
     }
 
@@ -254,24 +494,30 @@ public sealed class AlertEngine
             EndPercent = snap.ChargePercent,
             PeakOutputWatts = snap.TotalOutputWatts,
             MinGridVoltageBefore = _lastKnownGridVoltage,
-            Notes = snap.IsSimulated ? "Симуляція" : ""
+            Notes = snap.IsSimulated
+                ? Loc.T("SimStatus")
+                : (IsVoltageProtectionActive ? $"{Loc.T("VoltProtection")} ({VoltageProtectionTriggerV:F0} V)" : "")
         };
         Outages.Insert(0, _activeOutage);
         SettingsStore.SaveOutages(Outages);
         OutagesChanged?.Invoke();
 
-        var targetProf = EvaluateAutoProfile(snap);
-        ApplyPowerProfile(targetProf, isManual: false);
+        var targetProf = EvaluateAutoProfile(snap, allowRelaxHysteresis: false);
+        if (targetProf != ActiveProfile || IsManualOverride)
+            ApplyPowerProfile(targetProf, isManual: false);
 
         if (Settings.AlertOnPowerLost)
         {
+            string title = IsVoltageProtectionActive
+                ? $"{Loc.T("VoltProtection")} ({VoltageProtectionTriggerV:F0} V)"
+                : Loc.T("NotifPowerLostTitle");
             ShowAlert(
-                Loc.T("NotifPowerLostTitle"),
+                title,
                 $"{snap.ChargePercent}% • {Loc.T("WidgetOut")}: {snap.TotalOutputWatts:F0} W • {snap.FormattedRemainingTime}",
                 $"{snap.ChargePercent}%",
-                "⚡",
+                IsVoltageProtectionActive ? "🛡" : "⚡",
                 Settings.PowerLostSeverity,
-                Color.FromRgb(245, 158, 11),
+                IsVoltageProtectionActive ? Color.FromRgb(239, 68, 68) : Color.FromRgb(245, 158, 11),
                 true);
         }
     }
@@ -290,7 +536,8 @@ public sealed class AlertEngine
             OutagesChanged?.Invoke();
         }
 
-        ApplyPowerProfile(PowerProfileId.Normal, isManual: false);
+        if (ActiveProfile != PowerProfileId.Normal || IsManualOverride)
+            ApplyPowerProfile(PowerProfileId.Normal, isManual: false);
 
         if (Settings.AlertOnPowerRestored)
         {
@@ -323,24 +570,50 @@ public sealed class AlertEngine
         _ => id.ToString()
     };
 
-    public PowerProfileId EvaluateAutoProfile(TelemetrySnapshot snap)
+    public PowerProfileId EvaluateAutoProfile(TelemetrySnapshot snap, bool allowRelaxHysteresis = false)
     {
         if (!snap.IsConnected || snap.FlowState != PowerFlowState.Discharging)
             return PowerProfileId.Normal;
 
         if (Settings.UseDynamicProfileRules && Settings.DynamicProfileRules != null)
         {
-            DynamicProfileRule? best = null;
-            foreach (var rule in Settings.DynamicProfileRules)
+            var enabledRules = Settings.DynamicProfileRules
+                .Where(r => r.Enabled)
+                .OrderBy(r => r.ThresholdPercent)
+                .ToList();
+
+            if (enabledRules.Count > 0)
             {
-                if (!rule.Enabled) continue;
-                if (snap.ChargePercent <= rule.ThresholdPercent)
+                // Find the strictest matching rule (smallest threshold >= ChargePercent)
+                DynamicProfileRule? matched = null;
+                foreach (var rule in enabledRules)
                 {
-                    if (best == null || rule.ThresholdPercent < best.ThresholdPercent)
-                        best = rule;
+                    if (snap.ChargePercent <= rule.ThresholdPercent)
+                    {
+                        matched = rule;
+                        break;
+                    }
                 }
+
+                // If above all enabled thresholds (e.g. 95% when top rule is <= 90%), target is Normal!
+                PowerProfileId rawTarget = matched != null ? matched.TargetProfile : PowerProfileId.Normal;
+
+                // Directional hysteresis when relaxing eco while still on battery (prevents 90% <-> 91% chatter!)
+                if (allowRelaxHysteresis && Settings.AntiSpamEnabled && (int)rawTarget < (int)ActiveProfile)
+                {
+                    int hyst = Math.Max(1, Settings.AntiSpamChargeDeltaPercent);
+                    // Find the rule threshold that owns ActiveProfile
+                    var activeRule = enabledRules.LastOrDefault(r => r.TargetProfile == ActiveProfile);
+                    if (activeRule != null)
+                    {
+                        int exitThreshold = Math.Min(100, activeRule.ThresholdPercent + hyst);
+                        if (snap.ChargePercent < exitThreshold)
+                            return ActiveProfile;
+                    }
+                }
+
+                return rawTarget;
             }
-            if (best != null) return best.TargetProfile;
         }
 
         return Settings.DefaultBatteryProfile;
@@ -361,13 +634,23 @@ public sealed class AlertEngine
 
     public void ResetToAutoEnergySaver(TelemetrySnapshot snap)
     {
-        ApplyPowerProfile(EvaluateAutoProfile(snap), isManual: false);
+        IsAntiSpamHolding = false;
+        AntiSpamStatusText = "";
+        _pendingGridStableSince = null;
+        _pendingBatterySince = null;
+        _effectiveOnGrid = snap.FlowState != PowerFlowState.Discharging;
+        ApplyPowerProfile(EvaluateAutoProfile(snap, allowRelaxHysteresis: false), isManual: false);
     }
 
     private void ApplyPowerProfile(PowerProfileId id, bool isManual)
     {
         ActiveProfile = id;
         IsManualOverride = isManual;
+        if (isManual)
+        {
+            IsAntiSpamHolding = false;
+            AntiSpamStatusText = "";
+        }
 
         var profile = Settings.GetProfile(id);
         SystemPowerTweaksService.ApplyProfileAsync(Settings, profile);

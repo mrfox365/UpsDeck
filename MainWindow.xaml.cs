@@ -241,6 +241,14 @@ public partial class MainWindow : Window
         BtnAddDynRule.Content = Loc.T("AddDynRuleBtn");
         ChkUseDynRules.Content = Loc.T("ChkUseDynRules");
 
+        LblAntiSpamHeader.Text = Loc.T("AntiSpamHeader");
+        LblAntiSpamSub.Text = Loc.T("AntiSpamSub");
+        ChkAntiSpamEnabled.Content = Loc.T("ChkAntiSpam");
+        LblAntiSpamEntry.Text = Loc.T("AntiSpamEntryLabel");
+        LblAntiSpamStable.Text = Loc.T("AntiSpamStableLabel");
+        LblAntiSpamCharge.Text = Loc.T("AntiSpamChargeLabel");
+        LblAntiSpamChargeHint.Text = Loc.T("AntiSpamChargeHint");
+
         LblWallpaperHeader.Text = Loc.T("WallpaperHeader");
         ChkWallpaperEnabled.Content = Loc.T("ChkWallpaperEnable");
         LblWallpaperPath.Text = Loc.T("WallpaperPathLabel");
@@ -258,6 +266,7 @@ public partial class MainWindow : Window
         ChkTwinkleEnabled.Content = Loc.T("ChkBrightness");
         LblBrightMethod.Text = Loc.T("BrightMethodLabel");
         LblTwinklePath.Text = Loc.T("TwinklePathLabel");
+        LblBrightFade.Text = Loc.T("BrightFadeLabel");
         BtnFindTwinkle.Content = Loc.T("FindBtn");
         BtnBrowseTwinkle.Content = Loc.T("BrowseBtn");
         BtnTestBrightAc.Content = $"{Loc.T("TestBtn")} (80%)";
@@ -319,6 +328,7 @@ public partial class MainWindow : Window
         ChkSimEnabled.Content = Loc.T("ChkSim");
         ChkSimOnGrid.Content = Loc.T("SimOnGrid");
         ChkSimCharging.Content = Loc.T("SimCharging");
+        ChkSimVoltProt.Content = Loc.T("SimVoltProt");
         LblSimCharge.Text = Loc.T("SimCharge");
         LblSimVolt.Text = Loc.T("SimVolt");
         LblSimWatts.Text = Loc.T("SimWatts");
@@ -426,6 +436,15 @@ public partial class MainWindow : Window
         ChkUseDynRules.IsChecked = _settings.UseDynamicProfileRules;
         RebuildDynRulesUi();
 
+        ChkAntiSpamEnabled.IsChecked = _settings.AntiSpamEnabled;
+        AntiSpamControlsPanel.IsEnabled = _settings.AntiSpamEnabled;
+        SldAntiSpamEntry.Value = Math.Clamp(_settings.AntiSpamGridLostDelaySeconds, 0, 15);
+        TxtAntiSpamEntry.Text = _settings.AntiSpamGridLostDelaySeconds.ToString();
+        SldAntiSpamStable.Value = Math.Clamp(_settings.AntiSpamGridStableSeconds, 5, 180);
+        TxtAntiSpamStable.Text = _settings.AntiSpamGridStableSeconds.ToString();
+        SldAntiSpamCharge.Value = Math.Clamp(_settings.AntiSpamChargeDeltaPercent, 0, 10);
+        TxtAntiSpamCharge.Text = _settings.AntiSpamChargeDeltaPercent.ToString();
+
         ChkWallpaperEnabled.IsChecked = _settings.WallpaperEngineEnabled;
         WallpaperPathBox.Text = _settings.WallpaperEngineExePath;
 
@@ -440,6 +459,8 @@ public partial class MainWindow : Window
         CmbBrightnessProvider.SelectedIndex = Math.Max(0, Array.FindIndex(bProvItems, x => x.Value == _settings.BrightnessProvider));
         TwinklePathRow.Visibility = _settings.BrightnessProvider == MonitorBrightnessProvider.TwinkleTray ? Visibility.Visible : Visibility.Collapsed;
         TwinklePathBox.Text = _settings.TwinkleTrayExePath;
+        SldBrightFade.Value = Math.Clamp(_settings.BrightnessFadeDurationSeconds, 0.0, 10.0);
+        TxtBrightFade.Text = FormatFadeSeconds(_settings.BrightnessFadeDurationSeconds);
 
         // Indicator & Widget
         TrayGreenSlider.Value = _settings.TrayGreenMinPercent;
@@ -494,8 +515,8 @@ public partial class MainWindow : Window
         };
         ChkStartMin.IsChecked = _settings.StartMinimizedToTray;
         ChkCloseToTray.IsChecked = _settings.MinimizeToTrayOnClose;
-        PollSlider.Value = _settings.PollIntervalSeconds;
-        PollLabel.Text = $"{_settings.PollIntervalSeconds} {Loc.T("SecUnit")}";
+        PollSlider.Value = Math.Clamp(_settings.PollIntervalSeconds, 0.5, 15.0);
+        PollLabel.Text = FormatSeconds(_settings.PollIntervalSeconds);
         CapacityWhBox.Text = _settings.NominalCapacityWh.ToString();
 
         _suppressUiEvents = false;
@@ -651,11 +672,15 @@ public partial class MainWindow : Window
             UpdateTrayPreview(snap);
 
         SimActiveBadge.Visibility = snap.IsSimulated ? Visibility.Visible : Visibility.Collapsed;
+        AntiSpamBadge.Visibility = _alertEngine.IsAntiSpamHolding ? Visibility.Visible : Visibility.Collapsed;
+        AntiSpamBadgeText.Text = _alertEngine.AntiSpamStatusText;
         DriverWarningBanner.Visibility = snap.EcoFlowDriverWarning ? Visibility.Visible : Visibility.Collapsed;
         SidebarStatusDot.Fill = snap.IsConnected
-            ? (snap.FlowState == PowerFlowState.Discharging
-                ? new SolidColorBrush(Color.FromRgb(245, 158, 11))
-                : new SolidColorBrush(Color.FromRgb(34, 197, 94)))
+            ? (_alertEngine.IsVoltageProtectionActive
+                ? new SolidColorBrush(Color.FromRgb(239, 68, 68))
+                : (snap.FlowState == PowerFlowState.Discharging
+                    ? new SolidColorBrush(Color.FromRgb(245, 158, 11))
+                    : new SolidColorBrush(Color.FromRgb(34, 197, 94))))
             : new SolidColorBrush(Color.FromRgb(239, 68, 68));
         SidebarStatusTitle.Text = snap.IsConnected ? $"{snap.ChargePercent}% • {snap.FlowStateLabel}" : Loc.T("Offline");
         SidebarStatusSub.Text = snap.IsSimulated
@@ -669,7 +694,8 @@ public partial class MainWindow : Window
             ? Loc.F("CapWithExtra", _settings.NominalCapacityWh)
             : Loc.F("CapBase", _settings.NominalCapacityWh);
 
-        // AC Grid Voltage card
+        // AC Grid Voltage card (always shows live voltage >= 5V, plus explicit red Voltage Protection state!)
+        bool voltProt = _alertEngine.IsVoltageProtectionActive;
         if (!snap.IsConnected)
         {
             DashVoltageValue.Text = "— V";
@@ -677,11 +703,24 @@ public partial class MainWindow : Window
             DashVoltageStatusText.Text = Loc.T("VoltOffline");
             DashVoltageStatusText.Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184));
             DashVoltageStatusPill.Background = new SolidColorBrush(Color.FromArgb(40, 148, 163, 184));
+            DashVoltageCard.BorderBrush = (Brush)FindResource("BorderSubtleBrush");
         }
-        else if (snap.GridVoltage > 50)
+        else if (voltProt)
+        {
+            DashVoltageValue.Text = snap.GridVoltage >= 5.0 ? $"{snap.GridVoltage:F1} V" : "0.0 V";
+            DashFreqValue.Text = snap.GridVoltage >= 5.0
+                ? (snap.GridFrequencyHz > 0 ? $"{snap.GridFrequencyHz} Hz" : "AC")
+                : (_alertEngine.VoltageProtectionTriggerV >= 5.0 ? $"🛡 ~{_alertEngine.VoltageProtectionTriggerV:F0} V" : "0 Hz");
+            DashVoltageValue.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+            DashVoltageStatusText.Text = $"🛡 {Loc.T("VoltProtection")}";
+            DashVoltageStatusText.Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113));
+            DashVoltageStatusPill.Background = new SolidColorBrush(Color.FromArgb(65, 239, 68, 68));
+            DashVoltageCard.BorderBrush = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+        }
+        else if (snap.GridVoltage >= 5.0)
         {
             DashVoltageValue.Text = $"{snap.GridVoltage:F1} V";
-            DashFreqValue.Text = $"{snap.GridFrequencyHz} Hz";
+            DashFreqValue.Text = snap.GridFrequencyHz > 0 ? $"{snap.GridFrequencyHz} Hz" : "AC";
             bool low = snap.GridVoltage < _settings.VoltageMinThreshold;
             bool high = snap.GridVoltage > _settings.VoltageMaxThreshold;
             if (low || high)
@@ -1305,16 +1344,81 @@ public partial class MainWindow : Window
         }
     }
 
-    private void TestBrightAc_Click(object sender, RoutedEventArgs e)
+    private static string FormatSeconds(double sec) =>
+        $"{sec:0.#} {Loc.T("SecUnit")}";
+
+    private static string FormatFadeSeconds(double sec) =>
+        sec < 0.05 ? Loc.T("InstantLabel") : FormatSeconds(sec);
+
+    private void AntiSpam_Changed(object sender, RoutedEventArgs e)
     {
-        bool ok = MonitorBrightnessService.ApplyBrightness(_settings, 80, out string msg);
+        if (_suppressUiEvents) return;
+        _settings.AntiSpamEnabled = ChkAntiSpamEnabled.IsChecked == true;
+        AntiSpamControlsPanel.IsEnabled = _settings.AntiSpamEnabled;
+        _applySettings();
+    }
+
+    private void AntiSpamSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_suppressUiEvents) return;
+        _settings.AntiSpamGridLostDelaySeconds = (int)SldAntiSpamEntry.Value;
+        TxtAntiSpamEntry.Text = _settings.AntiSpamGridLostDelaySeconds.ToString();
+        _settings.AntiSpamGridStableSeconds = (int)SldAntiSpamStable.Value;
+        TxtAntiSpamStable.Text = _settings.AntiSpamGridStableSeconds.ToString();
+        _settings.AntiSpamChargeDeltaPercent = (int)SldAntiSpamCharge.Value;
+        TxtAntiSpamCharge.Text = _settings.AntiSpamChargeDeltaPercent.ToString();
+        _applySettings();
+    }
+
+    private void AntiSpamBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        _suppressUiEvents = true;
+        if (int.TryParse(TxtAntiSpamEntry.Text, out int en))
+            _settings.AntiSpamGridLostDelaySeconds = Math.Clamp(en, 0, 30);
+        if (int.TryParse(TxtAntiSpamStable.Text, out int st))
+            _settings.AntiSpamGridStableSeconds = Math.Clamp(st, 0, 300);
+        if (int.TryParse(TxtAntiSpamCharge.Text, out int ch))
+            _settings.AntiSpamChargeDeltaPercent = Math.Clamp(ch, 0, 15);
+
+        SldAntiSpamEntry.Value = Math.Clamp(_settings.AntiSpamGridLostDelaySeconds, 0, 15);
+        TxtAntiSpamEntry.Text = _settings.AntiSpamGridLostDelaySeconds.ToString();
+        SldAntiSpamStable.Value = Math.Clamp(_settings.AntiSpamGridStableSeconds, 5, 180);
+        TxtAntiSpamStable.Text = _settings.AntiSpamGridStableSeconds.ToString();
+        SldAntiSpamCharge.Value = Math.Clamp(_settings.AntiSpamChargeDeltaPercent, 0, 10);
+        TxtAntiSpamCharge.Text = _settings.AntiSpamChargeDeltaPercent.ToString();
+        _suppressUiEvents = false;
+        _applySettings();
+    }
+
+    private void BrightFadeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_suppressUiEvents) return;
+        _settings.BrightnessFadeDurationSeconds = Math.Round(SldBrightFade.Value * 2.0) / 2.0;
+        TxtBrightFade.Text = FormatFadeSeconds(_settings.BrightnessFadeDurationSeconds);
+        _applySettings();
+    }
+
+    private async void TestBrightAc_Click(object sender, RoutedEventArgs e)
+    {
+        BrightnessStatusText.Text = "…";
+        var (ok, msg) = await System.Threading.Tasks.Task.Run(() =>
+        {
+            bool res = MonitorBrightnessService.ApplyBrightness(_settings, 80, out string m);
+            return (res, m);
+        });
         BrightnessStatusText.Text = (ok ? "✓ " : "⚠ ") + msg;
         BrightnessStatusText.Foreground = ok ? new SolidColorBrush(Color.FromRgb(52, 211, 153)) : new SolidColorBrush(Color.FromRgb(245, 158, 11));
     }
 
-    private void TestBrightBatt_Click(object sender, RoutedEventArgs e)
+    private async void TestBrightBatt_Click(object sender, RoutedEventArgs e)
     {
-        bool ok = MonitorBrightnessService.ApplyBrightness(_settings, 35, out string msg);
+        BrightnessStatusText.Text = "…";
+        var (ok, msg) = await System.Threading.Tasks.Task.Run(() =>
+        {
+            bool res = MonitorBrightnessService.ApplyBrightness(_settings, 35, out string m);
+            return (res, m);
+        });
         BrightnessStatusText.Text = (ok ? "✓ " : "⚠ ") + msg;
         BrightnessStatusText.Foreground = ok ? new SolidColorBrush(Color.FromRgb(52, 211, 153)) : new SolidColorBrush(Color.FromRgb(245, 158, 11));
     }
@@ -1565,8 +1669,8 @@ public partial class MainWindow : Window
         bool prevMin = _settings.StartMinimizedToTray;
         _settings.StartMinimizedToTray = ChkStartMin.IsChecked == true;
         _settings.MinimizeToTrayOnClose = ChkCloseToTray.IsChecked == true;
-        _settings.PollIntervalSeconds = (int)PollSlider.Value;
-        PollLabel.Text = $"{_settings.PollIntervalSeconds} {Loc.T("SecUnit")}";
+        _settings.PollIntervalSeconds = Math.Round(PollSlider.Value * 2.0) / 2.0;
+        PollLabel.Text = FormatSeconds(_settings.PollIntervalSeconds);
 
         if (prevMin != _settings.StartMinimizedToTray && _settings.StartupMode != StartupPriorityMode.Disabled)
         {
@@ -1597,6 +1701,7 @@ public partial class MainWindow : Window
         _telemetry.SimulationEnabled = simOn;
         _telemetry.SimOnGrid = ChkSimOnGrid.IsChecked == true;
         _telemetry.SimCharging = ChkSimCharging.IsChecked == true;
+        _telemetry.SimVoltageProtection = ChkSimVoltProt.IsChecked == true;
         _telemetry.SimChargePercent = (int)SimChargeSlider.Value;
         _telemetry.SimGridVoltage = SimVoltSlider.Value;
         _telemetry.SimOutputWatts = SimWattsSlider.Value;

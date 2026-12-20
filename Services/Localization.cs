@@ -385,5 +385,30 @@ public static class Loc
         ["BtnCreateShortcut"] = ("Create Desktop Shortcut", "Створити ярлик на робочому столі", "Создать ярлык на рабочем столе"),
         ["ShortcutCreated"] = ("Desktop shortcut created", "Ярлик створено на робочому столі", "Ярлык создан на рабочем столе"),
         ["ShortcutFailed"] = ("Shortcut error: {0}", "Помилка ярлика: {0}", "Ошибка ярлыка: {0}"),
+
+        // Voltage Protection, Anti-Spam & Smooth Brightness (v1.1.0)
+        ["VoltProtection"] = ("VOLTAGE PROTECTION", "ЗАХИСТ НАПРУГИ", "ЗАЩИТА НАПРЯЖЕНИЯ"),
+        ["VoltProtectionShort"] = ("🛡 Protection", "🛡 Захист", "🛡 Защита"),
+        ["SimVoltProt"] = ("Voltage protection (show V on battery)", "Захист напруги (показ V на батареї)", "Защита напряжения (показ V на батарее)"),
+
+        ["AntiSpamHeader"] = ("ANTI-SPAM & GRID STABILIZATION", "АНТИСПАМ ТА СТАБІЛІЗАЦІЯ МЕРЕЖІ", "АНТИСПАМ И СТАБИЛИЗАЦИЯ СЕТИ"),
+        ["AntiSpamSub"] = ("Prevents profile and brightness flickering during unstable grid voltage.",
+                           "Запобігає постійному перемиканню профілів і яскравості при стрибках напруги.",
+                           "Предотвращает постоянное переключение профилей и яркости при скачках напряжения."),
+        ["ChkAntiSpam"] = ("Enable anti-spam protection on grid transitions", "Увімкнути антиспам при переходах мережа ↔ батарея", "Включить антиспам при переходах сеть ↔ батарея"),
+        ["AntiSpamEntryLabel"] = ("Battery entry delay (sec):", "Затримка входу на батарею (сек):", "Задержка входа на батарею (сек):"),
+        ["AntiSpamStableLabel"] = ("Grid stability hold (sec):", "Стабілізація мережі перед виходом (сек):", "Стабилизация сети перед выходом (сек):"),
+        ["AntiSpamChargeLabel"] = ("Charge recovery delta (+%):", "Поріг заряду для виходу (+%):", "Порог заряда для выхода (+%):"),
+        ["AntiSpamChargeHint"] = ("0% = timer only. Auto-bypassed at 99–100% or in Bypass mode so it never gets stuck.",
+                                  "0% = лише таймер. При 99–100% або в режимі байпасу спрацьовує таймер, щоб не зависало.",
+                                  "0% = только таймер. При 99–100% или в режиме байпаса срабатывает таймер, чтобы не зависало."),
+        ["AntiSpamEntryHold"] = ("⏳ Battery in {0}s", "⏳ Батарея через {0}с", "⏳ Батарея через {0}с"),
+        ["AntiSpamUnstableV"] = ("⏳ Unstable {0:F0}V", "⏳ Нестабільно {0:F0}V", "⏳ Нестабильно {0:F0}V"),
+        ["AntiSpamHoldBoth"] = ("⏳ {0}s • ≥{1}%", "⏳ {0}с • ≥{1}%", "⏳ {0}с • ≥{1}%"),
+        ["AntiSpamHoldCharge"] = ("⏳ Waiting ≥{0}%", "⏳ Очікування ≥{0}%", "⏳ Ожидание ≥{0}%"),
+        ["AntiSpamHoldTime"] = ("⏳ Grid stable: {0}s", "⏳ Стабілізація: {0}с", "⏳ Стабилизация: {0}с"),
+
+        ["BrightFadeLabel"] = ("Smooth transition:", "Плавний перехід:", "Плавный переход:"),
+        ["InstantLabel"] = ("Instant", "Миттєво", "Мгновенно"),
     };
 }

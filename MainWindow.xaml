@@ -33,7 +33,7 @@
                         <StackPanel VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="UpsDeck" FontSize="15.5" FontWeight="Bold" Foreground="White"/>
-                                <TextBlock Text="v1.0.1" FontSize="10" Foreground="#38BDF8" VerticalAlignment="Bottom" Margin="5,0,0,2"/>
+                                <TextBlock Text="v1.1.0" FontSize="10" Foreground="#38BDF8" VerticalAlignment="Bottom" Margin="5,0,0,2"/>
                             </StackPanel>
                             <TextBlock x:Name="AppSubtitleText" Text="UPS &amp; Power Monitor" FontSize="11" Foreground="#64748B"/>
                         </StackPanel>
@@ -80,6 +80,10 @@
                                 <Border x:Name="SimActiveBadge" Visibility="Collapsed" CornerRadius="6" Background="#33F59E0B"
                                         Padding="8,2" Margin="12,0,0,0" VerticalAlignment="Center">
                                     <TextBlock x:Name="SimActiveBadgeText" Text="SIMULATION ACTIVE" FontSize="10.5" FontWeight="Bold" Foreground="#F59E0B"/>
+                                </Border>
+                                <Border x:Name="AntiSpamBadge" Visibility="Collapsed" CornerRadius="6" Background="#28F59E0B" BorderBrush="#66F59E0B" BorderThickness="1"
+                                        Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="AntiSpamBadgeText" Text="" FontSize="10.5" FontWeight="SemiBold" Foreground="#FCD34D"/>
                                 </Border>
                             </StackPanel>
                             <TextBlock x:Name="DashSerialSubtitle" Text="UpsDeck" FontSize="12.5" Foreground="#94A3B8" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
@@ -458,6 +462,52 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- 2B. ANTI-SPAM & GRID STABILIZATION -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock x:Name="LblAntiSpamHeader" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                            <TextBlock x:Name="LblAntiSpamSub" FontSize="11.5" Foreground="#64748B" Margin="0,2,0,10"/>
+                            <CheckBox x:Name="ChkAntiSpamEnabled" Margin="0,0,0,12" Checked="AntiSpam_Changed" Unchecked="AntiSpam_Changed"/>
+
+                            <StackPanel x:Name="AntiSpamControlsPanel" Margin="22,0,0,0">
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="230"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="76"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblAntiSpamEntry" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <Slider x:Name="SldAntiSpamEntry" Grid.Column="1" Minimum="0" Maximum="15" IsSnapToTickEnabled="True" TickFrequency="1" Margin="8,0" VerticalAlignment="Center" ValueChanged="AntiSpamSlider_ValueChanged"/>
+                                    <TextBox x:Name="TxtAntiSpamEntry" Grid.Column="2" TextAlignment="Center" LostFocus="AntiSpamBox_LostFocus"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="230"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="76"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblAntiSpamStable" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <Slider x:Name="SldAntiSpamStable" Grid.Column="1" Minimum="5" Maximum="180" IsSnapToTickEnabled="True" TickFrequency="5" Margin="8,0" VerticalAlignment="Center" ValueChanged="AntiSpamSlider_ValueChanged"/>
+                                    <TextBox x:Name="TxtAntiSpamStable" Grid.Column="2" TextAlignment="Center" LostFocus="AntiSpamBox_LostFocus"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="230"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="76"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblAntiSpamCharge" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                    <Slider x:Name="SldAntiSpamCharge" Grid.Column="1" Minimum="0" Maximum="10" IsSnapToTickEnabled="True" TickFrequency="1" Margin="8,0" VerticalAlignment="Center" ValueChanged="AntiSpamSlider_ValueChanged"/>
+                                    <TextBox x:Name="TxtAntiSpamCharge" Grid.Column="2" TextAlignment="Center" LostFocus="AntiSpamBox_LostFocus"/>
+                                </Grid>
+
+                                <TextBlock x:Name="LblAntiSpamChargeHint" FontSize="11" Foreground="#64748B" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
                     <!-- 3. WALLPAPER ENGINE INTEGRATION -->
                     <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
                         <StackPanel>
@@ -515,6 +565,17 @@
                                 <TextBox x:Name="TwinklePathBox" Grid.Column="1" Margin="0,0,8,0" LostFocus="TwinklePathBox_LostFocus"/>
                                 <Button x:Name="BtnFindTwinkle" Grid.Column="2" Style="{StaticResource GhostBtnStyle}" Margin="0,0,6,0" Click="AutoFindTwinkle_Click"/>
                                 <Button x:Name="BtnBrowseTwinkle" Grid.Column="3" Style="{StaticResource GhostBtnStyle}" Click="BrowseTwinkle_Click"/>
+                            </Grid>
+
+                            <Grid Margin="22,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="155"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="84"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblBrightFade" VerticalAlignment="Center" Foreground="#CBD5E1"/>
+                                <Slider x:Name="SldBrightFade" Grid.Column="1" Minimum="0" Maximum="10" TickFrequency="0.5" IsSnapToTickEnabled="True" Margin="0,0,10,0" VerticalAlignment="Center" ValueChanged="BrightFadeSlider_ValueChanged"/>
+                                <TextBlock x:Name="TxtBrightFade" Grid.Column="2" Text="1.5 sec" VerticalAlignment="Center" FontWeight="Bold" Foreground="#38BDF8"/>
                             </Grid>
 
                             <StackPanel Orientation="Horizontal" Margin="22,2,0,0">
@@ -836,7 +897,7 @@
                                     <ColumnDefinition Width="70"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="LblPoll" VerticalAlignment="Center" Foreground="#CBD5E1"/>
-                                <Slider x:Name="PollSlider" Grid.Column="1" Minimum="2" Maximum="15" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="SystemSettings_Changed"/>
+                                <Slider x:Name="PollSlider" Grid.Column="1" Minimum="0.5" Maximum="15" TickFrequency="0.5" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="SystemSettings_Changed"/>
                                 <TextBlock x:Name="PollLabel" Grid.Column="2" Text="3 sec" VerticalAlignment="Center" FontWeight="Bold" Foreground="#38BDF8" Margin="10,0,0,0"/>
                             </Grid>
 
@@ -868,8 +929,9 @@
 
                             <StackPanel x:Name="SimControlsPanel" IsEnabled="False" Margin="22,0,0,0">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                    <CheckBox x:Name="ChkSimOnGrid" Margin="0,0,20,0" Checked="Sim_Changed" Unchecked="Sim_Changed"/>
-                                    <CheckBox x:Name="ChkSimCharging" Checked="Sim_Changed" Unchecked="Sim_Changed"/>
+                                    <CheckBox x:Name="ChkSimOnGrid" Margin="0,0,18,0" Checked="Sim_Changed" Unchecked="Sim_Changed"/>
+                                    <CheckBox x:Name="ChkSimCharging" Margin="0,0,18,0" Checked="Sim_Changed" Unchecked="Sim_Changed"/>
+                                    <CheckBox x:Name="ChkSimVoltProt" Checked="Sim_Changed" Unchecked="Sim_Changed"/>
                                 </StackPanel>
 
                                 <Grid Margin="0,0,0,6">
@@ -890,7 +952,7 @@
                                         <ColumnDefinition Width="60"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="LblSimVolt" VerticalAlignment="Center" Foreground="#CBD5E1"/>
-                                    <Slider x:Name="SimVoltSlider" Grid.Column="1" Minimum="170" Maximum="260" Value="220" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="Sim_Changed"/>
+                                    <Slider x:Name="SimVoltSlider" Grid.Column="1" Minimum="120" Maximum="280" Value="220" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="Sim_Changed"/>
                                     <TextBlock x:Name="SimVoltLabel" Grid.Column="2" Text="220 V" VerticalAlignment="Center" FontWeight="Bold" Foreground="#22C55E" Margin="8,0,0,0"/>
                                 </Grid>
 

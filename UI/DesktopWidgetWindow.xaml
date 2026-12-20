@@ -22,7 +22,10 @@
             <Grid Margin="0,0,0,8">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#22C55E" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="WidgetDeviceName" Text="UpsDeck" FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD5E1" MaxWidth="145" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="WidgetDeviceName" Text="UpsDeck" FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD5E1" MaxWidth="128" TextTrimming="CharacterEllipsis"/>
+                    <Border x:Name="VoltProtBadge" Visibility="Collapsed" CornerRadius="5" Background="#45EF4444" BorderBrush="#AAEF4444" BorderThickness="1" Padding="4,0.5" Margin="5,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="🛡" FontSize="9.5" Foreground="#FCA5A5"/>
+                    </Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button x:Name="EcoBtn" Content="🍃" ToolTip="Toggle Energy Saver"

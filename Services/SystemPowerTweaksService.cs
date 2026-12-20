@@ -143,10 +143,10 @@ public static class SystemPowerTweaksService
             SetPrimaryRefreshRate(profile.RefreshRateHz);
         }
 
-        // 6. Monitor Brightness (safe DDC/CI VCP 0x10 or Twinkle Tray)
+        // 6. Monitor Brightness (safe smooth DDC/CI VCP 0x10 or Twinkle Tray, non-blocking!)
         if (settings.TwinkleTrayEnabled && profile.ApplyBrightness)
         {
-            MonitorBrightnessService.ApplyBrightness(settings, profile.BrightnessPercent, out _);
+            MonitorBrightnessService.ApplyBrightnessAsync(settings, profile.BrightnessPercent);
         }
 
         // 7. Wallpaper Engine CLI control

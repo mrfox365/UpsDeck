@@ -90,7 +90,7 @@ public partial class App : Application
                 {
                     bool skipWidget = !_settings.WidgetTopMost && fullscreen;
                     if (!skipWidget)
-                        _widget.UpdateTelemetry(snap);
+                        _widget.UpdateTelemetry(snap, _alertEngine.IsVoltageProtectionActive, _alertEngine.VoltageProtectionTriggerV);
                 }
 
                 // Skip MainWindow UI updates while minimized/hidden in tray (0% WPF dashboard CPU!)
@@ -237,7 +237,7 @@ public partial class App : Application
                 _widget.ApplySettings(_settings);
                 if (!_widget.IsVisible) _widget.Show();
             }
-            _widget.UpdateTelemetry(_telemetry.Latest);
+            _widget.UpdateTelemetry(_telemetry.Latest, _alertEngine.IsVoltageProtectionActive, _alertEngine.VoltageProtectionTriggerV);
         }
         else if (_widget != null)
         {

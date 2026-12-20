@@ -49,9 +49,10 @@ public partial class DesktopWidgetWindow : Window
     private static readonly SolidColorBrush BrushMuted = Freeze(Color.FromRgb(148, 163, 184));
     private static readonly SolidColorBrush BrushBorderNormal = Freeze(Color.FromArgb(56, 255, 255, 255));
     private static readonly SolidColorBrush BrushBorderBatt = Freeze(Color.FromArgb(145, 245, 158, 11));
+    private static readonly SolidColorBrush BrushBorderVoltProt = Freeze(Color.FromArgb(190, 239, 68, 68));
     private static readonly SolidColorBrush BrushVoltNormalBg = Freeze(Color.FromArgb(20, 255, 255, 255));
     private static readonly SolidColorBrush BrushVoltWarnBg = Freeze(Color.FromArgb(45, 249, 115, 22));
-    private static readonly SolidColorBrush BrushVoltLostBg = Freeze(Color.FromArgb(35, 239, 68, 68));
+    private static readonly SolidColorBrush BrushVoltLostBg = Freeze(Color.FromArgb(45, 239, 68, 68));
     private static readonly SolidColorBrush BrushPinActive = Freeze(Color.FromArgb(95, 59, 130, 246));
     private static readonly SolidColorBrush BrushEcoActive = Freeze(Color.FromArgb(110, 34, 197, 94));
     private static readonly SolidColorBrush BrushPinIdle = Freeze(Color.FromArgb(26, 255, 255, 255));
@@ -165,14 +166,17 @@ public partial class DesktopWidgetWindow : Window
         }
     }
 
-    public void UpdateTelemetry(TelemetrySnapshot snap)
+    public void UpdateTelemetry(TelemetrySnapshot snap, bool voltageProtectionActive = false, double protectionTriggerV = 0)
     {
         Gauge.Update(snap, _settings, compactFont: true);
         WidgetDeviceName.Text = string.IsNullOrWhiteSpace(snap.DeviceName) ? "UpsDeck" : snap.DeviceName;
+        VoltProtBadge.Visibility = voltageProtectionActive ? Visibility.Visible : Visibility.Collapsed;
+        VoltProtBadge.ToolTip = Services.Loc.T("VoltProtection");
 
         if (!snap.IsConnected)
         {
             StatusDot.Fill = BrushMuted;
+            VoltProtBadge.Visibility = Visibility.Collapsed;
             InputWattsText.Text = "— W";
             OutputWattsText.Text = "— W";
             VoltageText.Text = "— V";
@@ -180,26 +184,46 @@ public partial class DesktopWidgetWindow : Window
             return;
         }
 
-        StatusDot.Fill = snap.FlowState switch
-        {
-            PowerFlowState.Bypass => BrushGreen,
-            PowerFlowState.Charging => BrushBlue,
-            PowerFlowState.Discharging => BrushAmber,
-            _ => BrushMuted
-        };
+        StatusDot.Fill = voltageProtectionActive
+            ? BrushRed
+            : snap.FlowState switch
+            {
+                PowerFlowState.Bypass => BrushGreen,
+                PowerFlowState.Charging => BrushBlue,
+                PowerFlowState.Discharging => BrushAmber,
+                _ => BrushMuted
+            };
 
-        CardBorder.BorderBrush = snap.FlowState == PowerFlowState.Discharging ? BrushBorderBatt : BrushBorderNormal;
+        CardBorder.BorderBrush = voltageProtectionActive
+            ? BrushBorderVoltProt
+            : (snap.FlowState == PowerFlowState.Discharging ? BrushBorderBatt : BrushBorderNormal);
 
         InputWattsText.Text = $"{snap.TotalInputWatts:F0} W";
         OutputWattsText.Text = $"{snap.TotalOutputWatts:F0} W";
 
-        if (snap.GridVoltage > 50)
+        if (snap.GridVoltage >= 5.0)
         {
             VoltageText.Text = $"{snap.GridVoltage:F1} V";
-            FreqText.Text = $"{snap.GridFrequencyHz} Hz";
-            bool unstable = snap.GridVoltage < _settings.VoltageMinThreshold || snap.GridVoltage > _settings.VoltageMaxThreshold;
-            VoltageText.Foreground = unstable ? BrushOrange : BrushGreen;
-            VoltageCard.Background = unstable ? BrushVoltWarnBg : BrushVoltNormalBg;
+            if (voltageProtectionActive)
+            {
+                FreqText.Text = Services.Loc.T("VoltProtectionShort");
+                VoltageText.Foreground = BrushRed;
+                VoltageCard.Background = BrushVoltLostBg;
+            }
+            else
+            {
+                FreqText.Text = snap.GridFrequencyHz > 0 ? $"{snap.GridFrequencyHz} Hz" : "AC";
+                bool unstable = snap.GridVoltage < _settings.VoltageMinThreshold || snap.GridVoltage > _settings.VoltageMaxThreshold;
+                VoltageText.Foreground = unstable ? BrushOrange : BrushGreen;
+                VoltageCard.Background = unstable ? BrushVoltWarnBg : BrushVoltNormalBg;
+            }
+        }
+        else if (voltageProtectionActive)
+        {
+            VoltageText.Text = protectionTriggerV >= 5.0 ? $"~{protectionTriggerV:F0} V" : "0 V";
+            FreqText.Text = Services.Loc.T("VoltProtectionShort");
+            VoltageText.Foreground = BrushRed;
+            VoltageCard.Background = BrushVoltLostBg;
         }
         else
         {
