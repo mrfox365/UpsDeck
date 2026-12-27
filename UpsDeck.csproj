@@ -11,7 +11,7 @@
     <RootNamespace>UpsDeck</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>UpsDeck.ico</ApplicationIcon>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Product>UpsDeck</Product>
     <Description>Universal Desktop UPS &amp; Power Station Monitor for Windows</Description>
   </PropertyGroup>

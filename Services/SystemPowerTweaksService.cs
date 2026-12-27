@@ -38,6 +38,20 @@ public static class SystemPowerTweaksService
     [DllImport("powrprof.dll", EntryPoint = "PowerSetActiveOverlayScheme")]
     private static extern uint PowerSetActiveOverlayScheme(Guid overlaySchemeGuid);
 
+    [DllImport("powrprof.dll", EntryPoint = "PowerGetActualOverlayScheme")]
+    private static extern uint PowerGetActualOverlayScheme(out Guid effectiveOverlayGuid);
+
+    public static bool IsBestEfficiencyOverlayActive()
+    {
+        try
+        {
+            if (PowerGetActualOverlayScheme(out Guid current) == 0)
+                return current == OverlayBestEfficiency;
+        }
+        catch { }
+        return false;
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct DEVMODEW
     {
@@ -86,6 +100,43 @@ public static class SystemPowerTweaksService
         Task.Run(() => ApplyProfile(settings, profile));
     }
 
+    /// <summary>
+    /// Ensures Windows Power Mode overlay, Energy Saver threshold, CPU Turbo Boost, and Max CPU %
+    /// match the Normal profile on AC startup (without touching display brightness or Wallpaper Engine).
+    /// Prevents leftover CPU boost caps when rebooting on AC after running in LowEco on the same Balanced plan.
+    /// </summary>
+    public static void EnsureNormalCpuPowerAsync(AppSettings settings)
+    {
+        Task.Run(() =>
+        {
+            var normal = settings.GetProfile(PowerProfileId.Normal);
+            try
+            {
+                PowerSetActiveOverlayScheme(normal.WindowsEnergySaver ? OverlayBestEfficiency : OverlayBalanced);
+                int esThresh = normal.WindowsEnergySaver ? 100 : 0;
+                RunPowerCfg($"/setacvalueindex SCHEME_CURRENT {SubEnergySaver} {SettingEsThreshold} {esThresh}");
+
+                if (normal.CpuBoost != CpuBoostOption.NoChange)
+                {
+                    int boostVal = normal.CpuBoost switch
+                    {
+                        CpuBoostOption.Disabled => 0,
+                        CpuBoostOption.Efficient => 4,
+                        CpuBoostOption.Aggressive => 2,
+                        _ => 2
+                    };
+                    RunPowerCfg($"/setacvalueindex SCHEME_CURRENT SUB_PROCESSOR {SettingPerfBoost} {boostVal}");
+                }
+
+                if (normal.MaxCpuPercent >= 30 && normal.MaxCpuPercent <= 100)
+                    RunPowerCfg($"/setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMAX {normal.MaxCpuPercent}");
+
+                RunPowerCfg("/setactive SCHEME_CURRENT");
+            }
+            catch { }
+        });
+    }
+
     public static void ApplyProfile(AppSettings settings, PowerProfileConfig profile)
     {
         // 1. Windows Power Plan
@@ -95,16 +146,18 @@ public static class SystemPowerTweaksService
         }
 
         // 2. Windows 11 Energy Saver & Power Mode Overlay
+        bool energySaverChanged = false;
         try
         {
             PowerSetActiveOverlayScheme(profile.WindowsEnergySaver ? OverlayBestEfficiency : OverlayBalanced);
             int esThresh = profile.WindowsEnergySaver ? 100 : 0;
             RunPowerCfg($"/setacvalueindex SCHEME_CURRENT {SubEnergySaver} {SettingEsThreshold} {esThresh}");
+            energySaverChanged = true;
         }
         catch { }
 
         // 3. CPU Turbo Boost & Max Processor State
-        bool needCommit = false;
+        bool needCommit = energySaverChanged;
         if (profile.CpuBoost != CpuBoostOption.NoChange)
         {
             int boostVal = profile.CpuBoost switch
@@ -124,7 +177,7 @@ public static class SystemPowerTweaksService
             needCommit = true;
         }
 
-        if (needCommit || profile.WindowsEnergySaver)
+        if (needCommit)
         {
             RunPowerCfg("/setactive SCHEME_CURRENT");
         }

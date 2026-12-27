@@ -135,16 +135,27 @@ public sealed class AlertEngine
             {
                 ActiveProfile = PowerProfileId.Normal;
                 IsManualOverride = false;
-                if (Settings.AutoSwitchPowerPlan && !string.IsNullOrWhiteSpace(Settings.AcPowerPlanGuid) && !string.IsNullOrWhiteSpace(Settings.BatteryPowerPlanGuid))
+                // PC booted on AC grid: detect ANY leftover Eco state (Battery power plan OR Best Power Efficiency
+                // overlay left behind by LowEco on the same Balanced plan!) and cleanly restore Normal profile.
+                bool stuckInEco = SystemPowerTweaksService.IsBestEfficiencyOverlayActive();
+                if (!stuckInEco && Settings.AutoSwitchPowerPlan && !string.IsNullOrWhiteSpace(Settings.BatteryPowerPlanGuid))
                 {
                     var plans = PowerControlService.GetPowerPlans();
                     var active = plans.Find(p => p.IsActive);
                     if (active != null && active.Guid.Equals(Settings.BatteryPowerPlanGuid, StringComparison.OrdinalIgnoreCase))
-                    {
-                        ApplyPowerProfile(PowerProfileId.Normal, isManual: false);
-                    }
+                        stuckInEco = true;
                 }
-                EnergySaverStateChanged?.Invoke();
+                if (stuckInEco)
+                {
+                    ApplyPowerProfile(PowerProfileId.Normal, isManual: false);
+                }
+                else
+                {
+                    // Always guarantee CPU boost / overlay / Energy Saver are not stuck from a prior battery session
+                    if (Settings.AutoSwitchPowerPlan)
+                        SystemPowerTweaksService.EnsureNormalCpuPowerAsync(Settings);
+                    EnergySaverStateChanged?.Invoke();
+                }
             }
             return;
         }
